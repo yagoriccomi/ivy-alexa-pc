@@ -35,7 +35,7 @@ Status: done · Nível: alto · Blocked by: T0, T1
 - Pronto: testes da skill verdes, incluindo conta sem PC, código errado, confirmação ausente e substituição.
 
 ## T3 — Agente: instalação na pasta do usuário, pareamento e bandeja
-Status: claimed · Nível: alto · Blocked by: T0, T1
+Status: done · Nível: alto · Blocked by: T0, T1
 - Instala em pasta do usuário; admin só para registrar as tarefas. Broker vem embutido no pacote (senha comum); nada de perguntas de broker na instalação.
 - Gera chaves e `deviceId`; mostra o código de pareamento; bandeja tem "Mostrar código de pareamento", confirmação "Parear com esta Alexa? Número NN" e balão "Pareado".
 - Claude Code desligado por padrão; bandeja liga/desliga.
@@ -66,6 +66,6 @@ Status: done · Nível: medio · Blocked by: T0
 - Pronto: leitura; nenhum caminho ou frase contradiz o código.
 
 ## T7 — Integração e entrega
-Status: ready-for-agent · Nível: coordenador · Blocked by: T1–T6
+Status: claimed · Nível: coordenador · Blocked by: T1–T6
 - Ligar a atualização no núcleo, bateria completa, verificação, chaves geradas no PC do dono, Setup e manifesto prontos, PR em rascunho local.
 - Com o "sim" do dono: push, PR, renomear repositório, deploy da skill, publicar release.
