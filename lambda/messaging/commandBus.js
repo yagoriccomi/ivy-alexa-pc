@@ -34,13 +34,13 @@ const RESULT_BY_ACK_STATUS = Object.freeze({
 /**
  * @param {object} options
  * @param {{ publish: Function, subscribe: Function }} options.transport
- * @param {{ deviceId: string, hmacSecret: string }} options.secrets
+ * @param {{ deviceId: string, pcKey: string }} options.device  PC da conta, vindo do cadastro
  * @param {string} options.actionId
  * @param {object} [options.params]
  * @returns {Promise<{ result: string, requestId: string, choices: string[], text?: string }>}
  */
-async function sendCommand({ transport, secrets, actionId, params = {}, timeoutMs = ACK_TIMEOUT_MS, clock = Date.now }) {
-    const command = protocol.createCommand({ actionId, params }, secrets.hmacSecret, clock());
+async function sendCommand({ transport, device, actionId, params = {}, timeoutMs = ACK_TIMEOUT_MS, clock = Date.now }) {
+    const command = protocol.encodeCommand({ deviceId: device.deviceId, actionId, params }, device.pcKey, clock());
     let settle;
     const answer = new Promise((resolve) => { settle = resolve; });
     const timer = setTimeout(() => settle({ result: DeliveryResult.NO_ANSWER, choices: [] }), timeoutMs);
@@ -48,9 +48,10 @@ async function sendCommand({ transport, secrets, actionId, params = {}, timeoutM
     const onAck = (raw) => {
         let ack;
         try {
-            ack = protocol.verify(protocol.parse(raw), {
-                secret: secrets.hmacSecret,
+            ack = protocol.decodeMessage(protocol.parse(raw), {
+                pcKey: device.pcKey,
                 expectedType: protocol.MessageType.ACK,
+                expectedDeviceId: device.deviceId,
                 now: clock(),
             });
         } catch (error) {
@@ -61,8 +62,8 @@ async function sendCommand({ transport, secrets, actionId, params = {}, timeoutM
     };
 
     try {
-        await transport.subscribe(protocol.ackTopic(secrets.deviceId), onAck);
-        await transport.publish(protocol.commandTopic(secrets.deviceId), protocol.serialize(command));
+        await transport.subscribe(protocol.ackTopic(device.deviceId), onAck);
+        await transport.publish(protocol.commandTopic(device.deviceId), protocol.serialize(command));
         const { result, choices, text } = await answer;
         return { result, choices, text, requestId: command.requestId };
     } finally {

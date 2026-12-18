@@ -44,10 +44,9 @@ function getSkillId(requestEnvelope) {
     return system && system.application ? system.application.applicationId : undefined;
 }
 
+/** Qualquer conta Alexa pode usar a skill; cada uma só fala com o PC que ela pareou (cadastro em devices/). */
 function isAuthorized(requestEnvelope, secrets) {
-    if (getSkillId(requestEnvelope) !== secrets.skillId) return false;
-    if (secrets.allowedUserIdHashes.length === 0) return true;
-    return secrets.allowedUserIdHashes.includes(hashUserId(Alexa.getUserId(requestEnvelope)));
+    return getSkillId(requestEnvelope) === secrets.skillId;
 }
 
 function isIntentRequest(handlerInput, ...intentNames) {
@@ -116,10 +115,11 @@ function answerResolutionFailure(handlerInput, resolution) {
  * @param {() => Promise<object>} deps.loadSecrets
  * @param {(mqttConfig: object) => Promise<object>} deps.connectTransport
  * @param {{ info: Function }} deps.logger
+ * @param {{ getDevice: Function }} deps.deviceRegistry  conta (hash) -> { deviceId, pcKey }
  * @param {() => number} [deps.clock]
  * @returns {object[]} handlers: ação, "sim" e "não"
  */
-function createActionHandlers({ catalog, loadSecrets, connectTransport, logger, clock = Date.now }) {
+function createActionHandlers({ catalog, loadSecrets, connectTransport, deviceRegistry, logger, clock = Date.now }) {
     async function authorize(handlerInput) {
         const secrets = await loadSecrets();
         if (isAuthorized(handlerInput.requestEnvelope, secrets)) return secrets;
@@ -167,9 +167,14 @@ function createActionHandlers({ catalog, loadSecrets, connectTransport, logger, 
             logger.info({ event: 'request_rejected', actionId: action.id, reason: 'voice_not_allowed' });
             return speak(handlerInput, speech.VOICE_NOT_RECOGNIZED);
         }
+        const device = await deviceRegistry.getDevice(hashUserId(Alexa.getUserId(handlerInput.requestEnvelope)));
+        if (!device) {
+            logger.info({ event: 'request_rejected', actionId: action.id, reason: 'no_device' });
+            return speak(handlerInput, speech.NO_DEVICE);
+        }
         const transport = await connectTransport(secrets.mqtt);
         try {
-            const { result, requestId, choices, text } = await sendCommand({ transport, secrets, actionId: action.id, params });
+            const { result, requestId, choices, text } = await sendCommand({ transport, device, actionId: action.id, params });
             // Só códigos no log: nunca o nome falado, o texto da pesquisa, o PIN, as opções ou a resposta do Claude.
             logger.info({ event: 'action_result', actionId: action.id, requestId, result });
             if (result === DeliveryResult.DONE) return answerDone(handlerInput, action, text);

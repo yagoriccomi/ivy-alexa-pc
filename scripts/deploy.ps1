@@ -113,8 +113,8 @@ function Publish-Skill {
     Assert-AskLogin
     $skillId = Get-SkillId
     Update-SkillClone $skillId
-    Write-Step 'Copiando codigo e modelo de voz (com seu nome de chamada e verbos)'
-    Invoke-Checked 'node' @((Join-Path $RepoDir 'scripts\prepare-deploy.js'), '--clone', $CloneDir, '--preferences', $PreferencesFile, '--programs', $ProgramsFile)
+    Write-Step 'Copiando codigo e modelo de voz (verbos padrao, nome de chamada "a ivy")'
+    Invoke-Checked 'node' @((Join-Path $RepoDir 'scripts\prepare-deploy.js'), '--clone', $CloneDir)
     Write-Step 'Enviando para a Amazon (git push)'
     Invoke-Checked 'git' @('add', '-A') $CloneDir
     & git -C $CloneDir diff --cached --quiet
