@@ -21,7 +21,7 @@ const localActions = buildLocalActions({ actions: [
 ] }, publicCatalog, { checkFileExists: false });
 
 function uniqueEndpointFile() {
-    return path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'omonstro-endpoint-')), 'core-endpoint.json');
+    return path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ivy-endpoint-')), 'core-endpoint.json');
 }
 
 function waitFor(predicate, timeoutMs = 2000) {
@@ -38,7 +38,7 @@ function waitFor(predicate, timeoutMs = 2000) {
 
 async function setup({ sessionSecret = SECRET, executeResult = { ok: true } } = {}) {
     const endpointFile = uniqueEndpointFile();
-    const statusFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'omonstro-status-')), 'status.json');
+    const statusFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ivy-status-')), 'status.json');
     const core = { paused: false, shutdown: false };
     const bridge = createDesktopBridge({
         endpointFile,

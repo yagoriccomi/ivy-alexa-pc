@@ -1,12 +1,12 @@
 'use strict';
 /*
- * Arquivos que acompanham o agente. Instalado, o agente roda como `node.exe o-monstro.cjs` (Node oficial,
+ * Arquivos que acompanham o agente. Instalado, o agente roda como `node.exe ivy.cjs` (Node oficial,
  * assinado) e os arquivos ficam na mesma pasta do bundle; em desenvolvimento, vêm do repositório.
  */
 const fs = require('fs');
 const path = require('path');
 
-const APP_BUNDLE_NAME = 'o-monstro.cjs';
+const APP_BUNDLE_NAME = 'ivy.cjs';
 const NODE_RUNTIME_NAME = 'node.exe';
 /** Scripts PowerShell que acompanham o pacote (gravados com BOM: o PowerShell 5.1 precisa dele para UTF-8). */
 const POWERSHELL_ASSETS = Object.freeze(['tray.ps1', 'input-helper.ps1', 'scan-programs.ps1', 'speak.ps1']);

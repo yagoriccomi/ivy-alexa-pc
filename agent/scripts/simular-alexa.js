@@ -2,7 +2,7 @@
 /*
  * Faz o papel da Lambda para testar o caminho real (HiveMQ → agente → ack) sem publicar a skill.
  * Uso: npm run simular -- <actionId> [minutos] [--segredos=C:\caminho\secrets.json]
- * Por padrão lê %ProgramData%\OMonstro\enviar-para-alexa\secrets.json, gerado pelo instalador.
+ * Por padrão lê %ProgramData%\Ivy\enviar-para-alexa\secrets.json, gerado pelo instalador.
  */
 const fs = require('fs');
 const path = require('path');

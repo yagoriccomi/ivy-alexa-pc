@@ -1,5 +1,5 @@
 'use strict';
-/* Configuração sensível do agente (%ProgramData%\OMonstro\config.json), criada pelo instalador. */
+/* Configuração sensível do agente (%ProgramData%\Ivy\config.json), criada pelo instalador. */
 const fs = require('fs');
 const { protocol } = require('../shared');
 

@@ -11,8 +11,8 @@ const { loadProgramList, saveProgramList, mergeDetected } = require('./programLi
 
 const SCAN_TIMEOUT_MS = 120 * 1000;
 const SCAN_MAX_OUTPUT_BYTES = 8 * 1024 * 1024;
-const DEFAULT_INVOCATION_NAME = 'o monstro';
-// "o monstro", "a Morgana", "morgana", "o pc gamer": artigo opcional + 1 a 3 palavras só com letras.
+const DEFAULT_INVOCATION_NAME = 'a ivy';
+// "a ivy", "a Morgana", "morgana", "o pc gamer": artigo opcional + 1 a 3 palavras só com letras.
 const INVOCATION_NAME_PATTERN = /^((o|a) )?[a-zà-ú]{2,20}( [a-zà-ú]{2,20}){0,2}$/;
 
 class ProgramsManagerError extends Error {
@@ -118,7 +118,7 @@ function createProgramsManager({ files, scanScript, execFile = childProcess.exec
         /** @returns {string} o nome gravado (o deploy aplica na skill) */
         setInvocationName(value) {
             const name = normalizeInvocationName(value);
-            if (!name) throw new ProgramsManagerError('nome inválido: use só letras, por exemplo "o monstro" ou "a morgana"');
+            if (!name) throw new ProgramsManagerError('nome inválido: use só letras, por exemplo "a ivy" ou "a morgana"');
             const preferences = readJson(files.PREFERENCES_FILE) || {};
             fs.mkdirSync(path.dirname(files.PREFERENCES_FILE), { recursive: true });
             fs.writeFileSync(files.PREFERENCES_FILE, `${JSON.stringify({ ...preferences, nomeDeChamada: name }, null, 2)}\n`);

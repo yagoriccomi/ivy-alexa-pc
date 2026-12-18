@@ -7,7 +7,7 @@ const path = require('path');
 const { createMasker, createLocalLogger, MAX_LOG_BYTES } = require('../src/logger/localLogger');
 
 function tempDir() {
-    return fs.mkdtempSync(path.join(os.tmpdir(), 'omonstro-log-'));
+    return fs.mkdtempSync(path.join(os.tmpdir(), 'ivy-log-'));
 }
 
 test('shouldMaskWindowsProfilePaths', () => {

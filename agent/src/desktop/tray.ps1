@@ -2,7 +2,7 @@
     [Parameter(Mandatory = $true)][string]$StatusFile,
     [Parameter(Mandatory = $true)][int]$ParentPid
 )
-# Icone da bandeja do O Monstro.
+# Icone da bandeja da Ivy.
 # So LE o arquivo de status escrito pela sessao de desktop e ESCREVE comandos fixos no stdout
 # (pause | resume | openlog | shutdown | quit | programs_refresh | programs_edit | routines | deploy | rename <nome>).
 # Nenhum texto externo e executado aqui; o nome digitado em "Trocar nome" e validado pelo agente.
@@ -23,7 +23,7 @@ $Labels = @{
     offline   = 'sem conexão, tentando de novo'
     core_down = 'núcleo parado'
 }
-$AppName = 'O Monstro'
+$AppName = 'Ivy'
 $PollIntervalMs = 1000
 $OfflineNoticeAfterSeconds = 60
 $BalloonTimeoutMs = 5000
@@ -122,7 +122,7 @@ $claudePinItem = $claudeMenu.DropDownItems.Add('Definir PIN…')
 $claudeLockItem = $claudeMenu.DropDownItems.Add('Encerrar sessão (pede o PIN de novo)')
 [void]$menu.Items.Add($claudeMenu)
 $renameItem = $menu.Items.Add('Trocar nome de chamada…')
-$updateItem = $menu.Items.Add('Atualizar O Monstro…')
+$updateItem = $menu.Items.Add('Atualizar a Ivy…')
 $deployItem = $menu.Items.Add('Publicar skill na Alexa…')
 [void]$menu.Items.Add((New-Object System.Windows.Forms.ToolStripSeparator))
 $shutdownItem = $menu.Items.Add('Desligar o agente…')
@@ -140,7 +140,7 @@ $editItem.add_Click({ Send-Command 'programs_edit' })
 $routinesItem.add_Click({ Send-Command 'routines' })
 $renameItem.add_Click({
     $name = [Microsoft.VisualBasic.Interaction]::InputBox(
-        "Como a Alexa deve chamar este PC? Com artigo, só letras.`nExemplos: o monstro, a morgana.`n`nO novo nome vale depois de 'Publicar skill na Alexa'.",
+        "Como a Alexa deve chamar este PC? Com artigo, só letras.`nExemplos: a ivy, a morgana.`n`nO novo nome vale depois de 'Publicar skill na Alexa'.",
         $AppName, '')
     $clean = ($name -replace '[\r\n]', ' ').Trim()
     if ($clean) { Send-Command "rename $clean" }
@@ -169,7 +169,7 @@ $deployItem.add_Click({
 })
 $updateItem.add_Click({
     $answer = [System.Windows.Forms.MessageBox]::Show($topOwner,
-        'Atualizar O Monstro com a versão do repositório? O instalador vai abrir (pede administrador); responda Sim para manter a configuração.',
+        'Atualizar a Ivy com a versão do repositório? O instalador vai abrir (pede administrador); responda Sim para manter a configuração.',
         $AppName, [System.Windows.Forms.MessageBoxButtons]::YesNo, [System.Windows.Forms.MessageBoxIcon]::Question)
     if ($answer -eq [System.Windows.Forms.DialogResult]::Yes) { Send-Command 'update' }
 })

@@ -14,7 +14,7 @@ const { createInternalRunner } = require('../src/internal/internalActions');
 const QUIET_LOGGER = { info() {}, warn() {}, error() {} };
 
 function tempDir() {
-    return fs.mkdtempSync(path.join(os.tmpdir(), 'omonstro-claude-'));
+    return fs.mkdtempSync(path.join(os.tmpdir(), 'ivy-claude-'));
 }
 
 // ---------- trava (PIN + sessão de 3 h) ----------

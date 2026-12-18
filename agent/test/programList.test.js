@@ -74,7 +74,7 @@ test('shouldKeepStableIdEvenIfOwnerRenamesProgram', () => {
 });
 
 test('shouldSaveAndLoadPrivateFile', () => {
-    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'omonstro-programas-'));
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'ivy-programas-'));
     const file = path.join(directory, 'sub', 'programas.json');
     saveProgramList(file, mergeDetected(emptyProgramList(), [DISCORD]));
     assert.equal(loadProgramList(file).programs[0].name, 'Discord');

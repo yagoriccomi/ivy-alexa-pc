@@ -8,14 +8,14 @@ const { coreTaskXml, desktopTaskXml } = require('../src/install/windowsTasks');
 
 const USER_SID = 'S-1-5-21-1111111111-2222222222-3333333333-1001';
 const PROGRAM = Object.freeze({
-    nodePath: 'C:\\Program Files\\OMonstro\\node.exe',
-    appPath: 'C:\\Program Files\\OMonstro\\o-monstro.cjs',
+    nodePath: 'C:\\Program Files\\Ivy\\node.exe',
+    appPath: 'C:\\Program Files\\Ivy\\ivy.cjs',
 });
 const ANSWERS = {
     brokerUrl: 'mqtts://abc123.s1.eu.hivemq.cloud:8883',
-    pcUser: 'pc-o-monstro',
+    pcUser: 'pc-ivy',
     pcPassword: 'senha-pc',
-    alexaUser: 'alexa-o-monstro',
+    alexaUser: 'alexa-ivy',
     alexaPassword: 'senha-alexa',
     skillId: 'amzn1.ask.skill.12345678-90ab-cdef-1234-567890abcdef',
 };
@@ -49,8 +49,8 @@ test('shouldProduceConfigsAcceptedByAgentAndSkillWithSameSharedSecret', () => {
     const skill = validateSecrets(alexaSecrets);
     assert.equal(agent.hmacSecret, skill.hmacSecret);
     assert.equal(agent.deviceId, skill.deviceId);
-    assert.equal(agent.mqtt.username, 'pc-o-monstro');
-    assert.equal(skill.mqtt.username, 'alexa-o-monstro');
+    assert.equal(agent.mqtt.username, 'pc-ivy');
+    assert.equal(skill.mqtt.username, 'alexa-ivy');
     assert.ok(!JSON.stringify(alexaSecrets).includes('senha-pc'), 'senha do PC não vai para a nuvem');
     assert.ok(!('pipeSecret' in alexaSecrets));
 });
@@ -61,8 +61,8 @@ test('shouldBuildBootTaskWithoutStoredPasswordAndWithRestart', () => {
     assert.match(xml, /<LogonType>S4U<\/LogonType>/);
     assert.match(xml, /<RunLevel>LeastPrivilege<\/RunLevel>/);
     assert.match(xml, /<RestartOnFailure>/);
-    assert.match(xml, /<Command>C:\\Program Files\\OMonstro\\node\.exe<\/Command>/);
-    assert.match(xml, /<Arguments>&quot;C:\\Program Files\\OMonstro\\o-monstro\.cjs&quot; --nucleo<\/Arguments>/);
+    assert.match(xml, /<Command>C:\\Program Files\\Ivy\\node\.exe<\/Command>/);
+    assert.match(xml, /<Arguments>&quot;C:\\Program Files\\Ivy\\ivy\.cjs&quot; --nucleo<\/Arguments>/);
 });
 
 test('shouldBuildLogonTaskForInteractiveSession', () => {
@@ -71,7 +71,7 @@ test('shouldBuildLogonTaskForInteractiveSession', () => {
     assert.match(xml, /<LogonType>InteractiveToken<\/LogonType>/);
     // Sem janela de console: conhost em modo headless hospeda o node.exe.
     assert.match(xml, /<Command>[^<]*\\conhost\.exe<\/Command>/);
-    assert.match(xml, /<Arguments>--headless &quot;C:\\Program Files\\OMonstro\\node\.exe&quot; &quot;C:\\Program Files\\OMonstro\\o-monstro\.cjs&quot; --desktop<\/Arguments>/);
+    assert.match(xml, /<Arguments>--headless &quot;C:\\Program Files\\Ivy\\node\.exe&quot; &quot;C:\\Program Files\\Ivy\\ivy\.cjs&quot; --desktop<\/Arguments>/);
 });
 
 test('shouldEscapeExecutablePathInTaskXml', () => {
@@ -90,16 +90,16 @@ test('shouldRejectInvalidUserSid', () => {
 
 test('shouldApplyExplicitAclOnlyOnDataRootAndResetChildrenToInherit', () => {
     const { dataDirectoryAclCommands } = require('../src/install/installer');
-    const [setOwner, rootAcl, resetChildren] = dataDirectoryAclCommands('C:\\ProgramData\\OMonstro', USER_SID, true);
+    const [setOwner, rootAcl, resetChildren] = dataDirectoryAclCommands('C:\\ProgramData\\Ivy', USER_SID, true);
     assert.ok(setOwner.includes('/setowner'));
     assert.ok(rootAcl.includes('/inheritance:r'));
     assert.ok(!rootAcl.includes('/T'), '/inheritance:r com /T tirava o acesso de cada arquivo existente');
     assert.ok(rootAcl.includes(`*${USER_SID}:(OI)(CI)M`));
     assert.deepEqual(resetChildren.slice(1), ['/reset', '/T', '/C', '/Q']);
-    assert.equal(resetChildren[0], 'C:\\ProgramData\\OMonstro\\*');
+    assert.equal(resetChildren[0], 'C:\\ProgramData\\Ivy\\*');
 });
 
 test('shouldSkipChildResetOnEmptyDataDirectory', () => {
     const { dataDirectoryAclCommands } = require('../src/install/installer');
-    assert.equal(dataDirectoryAclCommands('C:\\ProgramData\\OMonstro', USER_SID, false).length, 2);
+    assert.equal(dataDirectoryAclCommands('C:\\ProgramData\\Ivy', USER_SID, false).length, 2);
 });
