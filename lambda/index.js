@@ -7,7 +7,7 @@ const { connectMqttTransport } = require('./messaging/mqttTransport');
 const { createActionHandlers } = require('./handlers/actionHandler');
 const builtIn = require('./handlers/builtInHandlers');
 
-const USER_AGENT = 'o-monstro/1.0';
+const USER_AGENT = 'ivy/1.0';
 
 /** Log estruturado de uma linha. Só recebe campos sem dados pessoais (actionId, requestId, códigos). */
 const logger = Object.freeze({

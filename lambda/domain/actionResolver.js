@@ -104,7 +104,7 @@ function resolveParams(action, intent) {
     return { ok: true, action, params };
 }
 
-/** "Pede para o monstro alterna para a TV": a frase inteira vai para o PC procurar entre nomes e apelidos. */
+/** "Pede para a ivy alterna para a TV": a frase inteira vai para o PC procurar entre nomes e apelidos. */
 function resolveFreePhrase(slot, catalog) {
     const action = catalog.findById(FREE_PHRASE_ACTION_ID);
     const programParam = action && action.params.find((param) => param.type === ParamType.TEXT);

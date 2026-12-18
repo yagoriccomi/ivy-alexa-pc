@@ -32,7 +32,7 @@
   <!-- luz RGB no chão -->
   <ellipse cx="256" cy="440" rx="170" ry="26" fill="url(#rgb)" opacity="0.55" filter="url(#brilhoForte)"/>
 
-  <!-- chifres do monstro -->
+  <!-- chifres da Ivy -->
   <path d="M168 120 C150 84 156 52 176 34 C178 66 192 92 214 110 Z" fill="url(#rgb)" filter="url(#brilho)"/>
   <path d="M344 120 C362 84 356 52 336 34 C334 66 320 92 298 110 Z" fill="url(#rgb)" filter="url(#brilho)"/>
 
