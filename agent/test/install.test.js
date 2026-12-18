@@ -104,6 +104,9 @@ test('shouldBuildBootTaskWithoutStoredPasswordAndWithRestart', () => {
     assert.match(xml, /<LogonType>S4U<\/LogonType>/);
     assert.match(xml, /<RunLevel>LeastPrivilege<\/RunLevel>/);
     assert.match(xml, /<RestartOnFailure>/);
+    // Volta sozinho depois de atualizar: repete a cada 5 min; MultipleInstances IgnoreNew evita um segundo núcleo.
+    assert.match(xml, /<TimeTrigger><Repetition><Interval>PT5M<\/Interval><\/Repetition>/);
+    assert.match(xml, /<MultipleInstancesPolicy>IgnoreNew<\/MultipleInstancesPolicy>/);
     assert.match(xml, /<Command>C:\\Program Files\\Ivy\\node\.exe<\/Command>/);
     assert.match(xml, /<Arguments>&quot;C:\\Program Files\\Ivy\\ivy\.cjs&quot; --nucleo<\/Arguments>/);
 });

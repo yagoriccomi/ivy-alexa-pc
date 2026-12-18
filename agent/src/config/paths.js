@@ -5,10 +5,18 @@ const path = require('path');
 const APP_FOLDER = 'Ivy';
 const DATA_DIR = process.env.IVY_DATA_DIR
     || path.join(process.env.ProgramData || 'C:\\ProgramData', APP_FOLDER);
-const INSTALL_DIR = path.join(process.env.ProgramFiles || 'C:\\Program Files', APP_FOLDER);
+const LOCAL_APP_DATA = process.env.LOCALAPPDATA || path.join(process.env.USERPROFILE || 'C:\\Users\\Default', 'AppData', 'Local');
+// App na pasta do usuário (o Setup copia para cá): atualizar não pede administrador.
+const INSTALL_DIR = process.env.IVY_INSTALL_DIR || path.join(LOCAL_APP_DATA, 'Programs', APP_FOLDER);
 // Pasta PRIVADA do usuário (só a sessão de desktop usa): lista de programas e preferências. Fora do Git.
-const USER_DATA_DIR = process.env.IVY_USER_DATA_DIR
-    || path.join(process.env.LOCALAPPDATA || path.join(process.env.USERPROFILE || 'C:\\Users\\Default', 'AppData', 'Local'), APP_FOLDER);
+const USER_DATA_DIR = process.env.IVY_USER_DATA_DIR || path.join(LOCAL_APP_DATA, APP_FOLDER);
+// Instalação antiga ("O Monstro"), só para a migração.
+const LEGACY = Object.freeze({
+    installDir: path.join(process.env.ProgramFiles || 'C:\\Program Files', 'O Monstro'),
+    userDataDir: path.join(LOCAL_APP_DATA, 'OMonstro'),
+    dataDir: path.join(process.env.ProgramData || 'C:\\ProgramData', 'OMonstro'),
+    tasks: Object.freeze(['\\O Monstro\\Nucleo', '\\O Monstro\\Area de trabalho']),
+});
 
 // Repositório de onde o pacote foi gerado (o build grava o caminho): o deploy roda o script de lá.
 const REPO_DIR = process.env.IVY_REPO_DIR || path.resolve(__dirname, '..', '..', '..');
@@ -18,6 +26,7 @@ module.exports = Object.freeze({
     DEPLOY_SCRIPT: path.join(REPO_DIR, 'scripts', 'deploy.ps1'),
     APP_FOLDER,
     DATA_DIR,
+    LEGACY,
     INSTALL_DIR,
     INSTALLED_NODE: path.join(INSTALL_DIR, 'node.exe'),
     INSTALLED_APP: path.join(INSTALL_DIR, 'ivy.cjs'),
