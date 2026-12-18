@@ -66,6 +66,6 @@ Status: done · Nível: medio · Blocked by: T0
 - Pronto: leitura; nenhum caminho ou frase contradiz o código.
 
 ## T7 — Integração e entrega
-Status: claimed · Nível: coordenador · Blocked by: T1–T6
+Status: Bloqueado (questions/T7-broker-ivy-pc.md) · Nível: coordenador · Blocked by: T1–T6
 - Ligar a atualização no núcleo, bateria completa, verificação, chaves geradas no PC do dono, Setup e manifesto prontos, PR em rascunho local.
 - Com o "sim" do dono: push, PR, renomear repositório, deploy da skill, publicar release.

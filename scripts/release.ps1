@@ -52,7 +52,7 @@ Write-Step 'Credencial comum do broker'
 $brokerFile = Join-Path $AgentDir 'build\broker.json'
 if (-not (Test-Path -LiteralPath $brokerFile)) { Fail "agent\build\broker.json ausente (modelo: broker.example.json)." }
 # ponytail: confere so o nome do usuario MQTT; ACL restrita no HiveMQ e responsabilidade do dono.
-if ((Get-Content -LiteralPath $brokerFile -Raw | ConvertFrom-Json).username -ne 'ivy-pc') {
+if ((Get-Content -LiteralPath $brokerFile -Raw | ConvertFrom-Json).username -cne 'ivy-pc') {
     Fail "broker.json precisa usar o usuario comum 'ivy-pc' (vai dentro do Setup publico). Nunca a credencial pessoal."
 }
 
