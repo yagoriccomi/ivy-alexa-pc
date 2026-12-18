@@ -15,7 +15,7 @@ const REPO_DIR = path.resolve(__dirname, '..');
 const LAMBDA_DIR = path.join(REPO_DIR, 'lambda');
 const MODEL_FILE = path.join(REPO_DIR, 'interactionModels', 'custom', 'pt-BR.json');
 const SKIPPED_ENTRIES = new Set(['node_modules', 'test', '.ask', '.git']);
-const DEFAULT_INVOCATION_NAME = 'o monstro';
+const DEFAULT_INVOCATION_NAME = 'a ivy';
 const INVOCATION_NAME_PATTERN = /^((o|a) )?[a-zà-ú]{2,20}( [a-zà-ú]{2,20}){0,2}$/;
 const VERB_PATTERN = /^[a-zà-ú][a-zà-ú ]{1,29}$/;
 
