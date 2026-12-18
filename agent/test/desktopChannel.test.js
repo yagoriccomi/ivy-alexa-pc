@@ -241,3 +241,54 @@ test('shouldIgnoreWelcomeAndExecuteFromCoreThatSkipsTheChallenge', async (t) => 
     assert.equal(executed.length, 0);
     assert.equal(session.isConnected(), false);
 });
+
+async function setupPairing({ answer }) {
+    const endpointFile = uniqueEndpointFile();
+    const statusFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ivy-status-')), 'status.json');
+    const asked = [];
+    const bridge = createDesktopBridge({
+        endpointFile, pipeSecret: SECRET, logger: silentLogger,
+        getStatus: () => ({ broker: 'connected', paused: false }),
+        onPauseChange: () => {}, onShutdownRequested: () => {},
+        onPairingCodeRequested: async () => '123456',
+    });
+    await bridge.listen();
+    const session = createDesktopSession({
+        endpointFile, pipeSecret: SECRET, localActions,
+        executor: { execute: async () => ({ ok: true }) },
+        statusWriter: createStatusFileWriter(statusFile),
+        askPairing: async (number) => { asked.push(number); return answer; },
+        logger: silentLogger, reconnectDelayMs: 50,
+    });
+    session.start();
+    await waitFor(() => bridge.isConnected() && session.isConnected());
+    const readStatus = () => JSON.parse(fs.readFileSync(statusFile, 'utf8'));
+    return { bridge, session, asked, readStatus };
+}
+
+test('shouldAskPairingNumberInDesktopAndReturnAnswer', async () => {
+    for (const answer of [true, false]) {
+        const { bridge, session, asked } = await setupPairing({ answer });
+        assert.equal(await bridge.askPairing('42'), answer);
+        assert.deepEqual(asked, ['42']);
+        session.stop();
+        await bridge.close();
+    }
+});
+
+test('shouldRefusePairingWithoutDesktopSession', async () => {
+    const bridge = createDesktopBridge({
+        endpointFile: uniqueEndpointFile(), pipeSecret: SECRET, logger: silentLogger,
+        getStatus: () => ({}), onPauseChange: () => {}, onShutdownRequested: () => {},
+    });
+    assert.equal(await bridge.askPairing('42'), false);
+});
+
+test('shouldFetchNewPairingCodeFromCoreAndShowNotices', async () => {
+    const { bridge, session, readStatus } = await setupPairing({ answer: true });
+    assert.equal(await session.requestPairingCode(), '123456');
+    bridge.notify('Pareado com a Alexa.');
+    await waitFor(() => readStatus().notice && readStatus().notice.text === 'Pareado com a Alexa.');
+    session.stop();
+    await bridge.close();
+});

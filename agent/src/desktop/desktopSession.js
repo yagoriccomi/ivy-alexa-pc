@@ -7,6 +7,8 @@ const fs = require('fs');
 const { ChannelMessage, ProofRole, createNonce, computeProof, proofMatches, attachLineChannel, connectToLoopback } = require('./localChannel');
 
 const RECONNECT_DELAY_MS = 5000;
+const MAX_NOTICE_LENGTH = 200;
+const PAIRING_CODE_TIMEOUT_MS = 15000;
 const HEARTBEAT_MS = 5000;
 
 const TrayState = Object.freeze({
@@ -53,9 +55,11 @@ function stateFromCoreStatus(status) {
  * @param {{ get: Function }} deps.localActions
  * @param {{ execute: Function }} deps.executor
  * @param {{ write: Function, notify: Function }} deps.statusWriter
+ * @param {(number: string) => Promise<boolean>} [deps.askPairing]  janela Sim/Não na frente das outras
  * @param {object} deps.logger
  */
-function createDesktopSession({ endpointFile, pipeSecret, localActions, executor, statusWriter, logger, connect = connectToLoopback, reconnectDelayMs = RECONNECT_DELAY_MS }) {
+function createDesktopSession({
+    endpointFile, pipeSecret, localActions, executor, statusWriter, logger, askPairing = async () => false, connect = connectToLoopback, reconnectDelayMs = RECONNECT_DELAY_MS }) {
     let channel;
     let socket;
     let clientNonce;
@@ -65,6 +69,7 @@ function createDesktopSession({ endpointFile, pipeSecret, localActions, executor
     let stopped = false;
     let heartbeat;
     let reconnectTimer;
+    let pendingCode;
 
     function setState(next) {
         state = next;
@@ -102,6 +107,15 @@ function createDesktopSession({ endpointFile, pipeSecret, localActions, executor
             setState(stateFromCoreStatus(message));
         } else if (message.type === ChannelMessage.EXECUTE && welcomed) {
             runDesktopAction(message).catch((error) => logger.error({ event: 'desktop_action_crashed', errorName: error.name }));
+        } else if (message.type === ChannelMessage.PAIR_ASK && welcomed && /^\d{2}$/.test(message.number || '')) {
+            Promise.resolve().then(() => askPairing(message.number)).catch(() => false).then((accepted) => {
+                if (channel) channel.send({ type: ChannelMessage.PAIR_ANSWER, id: message.id, accepted: accepted === true });
+            });
+        } else if (message.type === ChannelMessage.PAIR_CODE && welcomed && pendingCode) {
+            pendingCode(message.code);
+            pendingCode = undefined;
+        } else if (message.type === ChannelMessage.NOTIFY && welcomed && typeof message.text === 'string') {
+            statusWriter.notify(message.text.slice(0, MAX_NOTICE_LENGTH), state);
         }
     }
 
@@ -168,6 +182,20 @@ function createDesktopSession({ endpointFile, pipeSecret, localActions, executor
         pause: () => sendToCore(ChannelMessage.PAUSE),
         resume: () => sendToCore(ChannelMessage.RESUME),
         shutdownCore: () => sendToCore(ChannelMessage.SHUTDOWN),
+        /** Pede ao núcleo um código novo de pareamento; resolve com o código ou undefined. */
+        requestPairingCode() {
+            if (!sendToCore(ChannelMessage.PAIR_CODE_REQUEST)) return Promise.resolve(undefined);
+            return new Promise((resolve) => {
+                const timer = setTimeout(() => {
+                    pendingCode = undefined;
+                    resolve(undefined);
+                }, PAIRING_CODE_TIMEOUT_MS);
+                pendingCode = (code) => {
+                    clearTimeout(timer);
+                    resolve(/^\d{6}$/.test(code || '') ? code : undefined);
+                };
+            });
+        },
     };
 }
 
