@@ -18,7 +18,7 @@ Status: done · Nível: medio · Blocked by: —
 - Pronto: `npm test` verde em `lambda/` e `agent/`; `grep -ri "monstro"` fora das exceções vazio.
 
 ## T1 — Protocolo v3 com cifra por PC e pareamento
-Status: claimed · Nível: alto · Blocked by: —
+Status: done · Nível: alto · Blocked by: —
 - Cada PC tem chave própria de cifra e de assinatura. Comando e ack vão cifrados (ninguém que vê o broker lê o conteúdo) e assinados; validade de 30 s e anti-replay seguem.
 - Pareamento: o PC publica, retido, num tópico aleatório, os dados de pareamento cifrados para a chave pública da skill (só a skill lê). Os dados trazem o código de 6 dígitos, o `deviceId` e as chaves do PC. A skill acha o pareamento pelo código, sem que quem vê o broker consiga descobrir o código.
 - Confirmação: a skill manda ao PC um número de confirmação de 2 dígitos que a Alexa também fala; o PC só responde "confirmado" (assinado) depois do Sim na bandeja.
@@ -26,7 +26,7 @@ Status: claimed · Nível: alto · Blocked by: —
 - Pronto: testes do protocolo (cifra, adulteração, replay, validade, pareamento, confirmação) verdes.
 
 ## T2 — Skill: cadastro de PCs, parear e roteamento por conta
-Status: ready-for-agent · Nível: alto · Blocked by: T0, T1
+Status: claimed · Nível: alto · Blocked by: T0, T1
 - A skill guarda, no próprio armazenamento, o PC de cada conta (identificada só pelo hash). Conta sem PC ouve como parear.
 - Frase "parear <código>": acha o pareamento, manda a confirmação ao PC, fala o número e espera "pronto"; grava o PC só com a confirmação assinada. Parear de novo substitui o PC anterior.
 - Lista de contas permitidas deixa de existir. Voice ID segue opcional.
@@ -35,7 +35,7 @@ Status: ready-for-agent · Nível: alto · Blocked by: T0, T1
 - Pronto: testes da skill verdes, incluindo conta sem PC, código errado, confirmação ausente e substituição.
 
 ## T3 — Agente: instalação na pasta do usuário, pareamento e bandeja
-Status: ready-for-agent · Nível: alto · Blocked by: T0, T1
+Status: claimed · Nível: alto · Blocked by: T0, T1
 - Instala em pasta do usuário; admin só para registrar as tarefas. Broker vem embutido no pacote (senha comum); nada de perguntas de broker na instalação.
 - Gera chaves e `deviceId`; mostra o código de pareamento; bandeja tem "Mostrar código de pareamento", confirmação "Parear com esta Alexa? Número NN" e balão "Pareado".
 - Claude Code desligado por padrão; bandeja liga/desliga.
