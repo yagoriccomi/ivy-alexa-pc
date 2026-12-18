@@ -68,7 +68,8 @@ test('shouldRequireAlexaSkillId', () => {
 });
 
 test('shouldNotExposeGlobalDeviceOrAllowList', () => {
-    const secrets = validateSecrets({ ...VALID_SECRETS, deviceId: 'pc-velho-1234', hmacSecret: 'x'.repeat(43), allowedUserIdHashes: ['a'.repeat(64)] });
+    const legacy = { deviceId: 'pc-velho-1234', hmacSecret: 'x'.repeat(43), allowedUserIdHashes: ['a'.repeat(64)] };
+    const secrets = validateSecrets({ ...VALID_SECRETS, ...legacy });
     assert.deepEqual(Object.keys(secrets).sort(), ['allowedPersonIdHashes', 'mqtt', 'skillId', 'skillPrivateKey']);
 });
 

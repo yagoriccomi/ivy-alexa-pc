@@ -369,6 +369,33 @@
             "o código é {pin}",
             "é {pin}"
           ]
+        },
+        {
+          "name": "ParearIntent",
+          "slots": [
+            {
+              "name": "codigo",
+              "type": "AMAZON.NUMBER"
+            }
+          ],
+          "samples": [
+            "parear {codigo}",
+            "parear o código {codigo}",
+            "parear com o código {codigo}",
+            "parear o computador {codigo}",
+            "parear o computador com o código {codigo}"
+          ]
+        },
+        {
+          "name": "ProntoIntent",
+          "slots": [],
+          "samples": [
+            "pronto",
+            "já cliquei",
+            "cliquei em sim",
+            "já cliquei em sim",
+            "confirmei"
+          ]
         }
       ],
       "types": [

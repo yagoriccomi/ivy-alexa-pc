@@ -10,11 +10,17 @@ const SKILL_ID = 'amzn1.ask.skill.11111111-2222-3333-4444-555555555555';
 const USER_ID = 'amzn1.ask.account.TESTE';
 const SECRETS = Object.freeze({
     skillId: SKILL_ID,
-    deviceId: 'pc-teste-1234',
-    hmacSecret: 'k'.repeat(43),
+    skillPrivateKey: protocol.generateSkillKeyPair().privateKey,
     mqtt: { url: 'mqtts://broker.test:8883', username: 'u', password: 'p' },
-    allowedUserIdHashes: [],
+    allowedPersonIdHashes: [],
 });
+const DEVICE = Object.freeze({ deviceId: 'pc-teste-1234', pcKey: protocol.generatePcKey(), pairedAt: 1 });
+
+/** Cadastro em memória: a conta de teste já tem o DEVICE pareado (salvo `device: null`). */
+function memoryRegistry(device = DEVICE) {
+    const devices = new Map(device ? [[hashUserId(USER_ID), device]] : []);
+    return { getDevice: async (hash) => devices.get(hash), putDevice: async (hash, record) => { devices.set(hash, record); } };
+}
 
 function envelope(request, { skillId = SKILL_ID, attributes, isNewSession = true } = {}) {
     return {
@@ -41,25 +47,26 @@ function matchedSlot(name, value, id) {
 }
 
 /** Monta a skill com broker em memória e um agente falso que responde `agentStatus` (ou não responde). */
-async function buildSkill({ secrets = SECRETS, agentStatus } = {}) {
+async function buildSkill({ secrets = SECRETS, agentStatus, device = DEVICE } = {}) {
     const broker = createMemoryBroker();
     const executed = [];
     const logs = [];
     if (agentStatus) {
         const agent = broker.connect();
-        await agent.subscribe(protocol.commandTopic(secrets.deviceId), async (raw) => {
-            const command = protocol.verify(protocol.parse(raw), { secret: secrets.hmacSecret, expectedType: protocol.MessageType.COMMAND });
+        await agent.subscribe(protocol.commandTopic(DEVICE.deviceId), async (raw) => {
+            const command = protocol.decodeMessage(protocol.parse(raw), { pcKey: DEVICE.pcKey, expectedType: protocol.MessageType.COMMAND, expectedDeviceId: DEVICE.deviceId });
             executed.push({ actionId: command.actionId, params: command.params });
             // agentStatus: 'ok' | 'error' ou função (command) => { status, choices } para simular a busca de programas.
             const reply = typeof agentStatus === 'function' ? agentStatus(command) : { status: agentStatus };
-            const ack = protocol.createAck({ requestId: command.requestId, ...reply }, secrets.hmacSecret);
-            await agent.publish(protocol.ackTopic(secrets.deviceId), protocol.serialize(ack));
+            const ack = protocol.encodeAck({ deviceId: DEVICE.deviceId, requestId: command.requestId, ...reply }, DEVICE.pcKey);
+            await agent.publish(protocol.ackTopic(DEVICE.deviceId), protocol.serialize(ack));
         });
     }
     const log = { info: (fields) => logs.push(fields), error: (fields) => logs.push(fields) };
     const skill = createSkill({
         loadSecrets: async () => secrets,
         connectTransport: async () => broker.connect(),
+        deviceRegistry: memoryRegistry(device),
         log,
     }).create();
     return { skill, executed, logs, broker };
@@ -183,14 +190,16 @@ test('shouldRejectRequestFromAnotherSkill', async () => {
     assert.equal(broker.published.length, 0);
 });
 
-test('shouldRejectUserOutsideAllowListWhenConfigured', async () => {
-    const { skill, broker } = await buildSkill({ agentStatus: 'ok', secrets: { ...SECRETS, allowedUserIdHashes: ['0'.repeat(64)] } });
-    await skill.invoke(intentRequest('AbrirAplicativoIntent', matchedSlot('aplicativo', 'netflix', 'abrir_netflix')));
+test('shouldExplainPairingAndSendNothingWhenAccountHasNoPc', async () => {
+    const { skill, broker, logs } = await buildSkill({ agentStatus: 'ok', device: null });
+    const response = await skill.invoke(intentRequest('AbrirAplicativoIntent', matchedSlot('aplicativo', 'netflix', 'abrir_netflix')));
+    assert.match(speechOf(response), /ainda não tem um computador pareado/);
     assert.equal(broker.published.length, 0);
+    assert.ok(!JSON.stringify(logs).includes(USER_ID));
 });
 
-test('shouldAcceptUserInsideAllowList', async () => {
-    const { skill, executed } = await buildSkill({ agentStatus: 'ok', secrets: { ...SECRETS, allowedUserIdHashes: [hashUserId(USER_ID)] } });
+test('shouldServeAnyAccountOfThisSkillWithoutAllowList', async () => {
+    const { skill, executed } = await buildSkill({ agentStatus: 'ok', secrets: { ...SECRETS, allowedUserIdHashes: ['0'.repeat(64)] } });
     await skill.invoke(intentRequest('AbrirAplicativoIntent', matchedSlot('aplicativo', 'netflix', 'abrir_netflix')));
     assert.equal(executed.length, 1);
 });
@@ -198,13 +207,13 @@ test('shouldAcceptUserInsideAllowList', async () => {
 test('shouldAnswerGenericallyWhenSecretsFail', async () => {
     const logs = [];
     const skill = createSkill({
-        loadSecrets: async () => { throw Object.assign(new Error('boom'), { code: 'invalid_hmac_secret' }); },
+        loadSecrets: async () => { throw Object.assign(new Error('boom'), { code: 'invalid_skill_private_key' }); },
         connectTransport: async () => { throw new Error('não deveria conectar'); },
         log: { info: (f) => logs.push(f), error: (f) => logs.push(f) },
     }).create();
     const response = await skill.invoke(intentRequest('AbrirAplicativoIntent', matchedSlot('aplicativo', 'netflix', 'abrir_netflix')));
     assert.equal(speechOf(response), 'Não consegui executar essa ação.');
-    assert.equal(logs[0].errorCode, 'invalid_hmac_secret');
+    assert.equal(logs[0].errorCode, 'invalid_skill_private_key');
 });
 
 test('shouldNeverLogPersonalData', async () => {
