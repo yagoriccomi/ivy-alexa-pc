@@ -26,3 +26,6 @@ desktop.ini
 .idea/
 .ask/
 .tmp-T1/
+
+# Broker comum embutido no pacote (senha): nunca no Git.
+agent/build/broker.json
