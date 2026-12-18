@@ -128,6 +128,9 @@ $deployItem = $menu.Items.Add('Publicar skill na Alexa…')
 $shutdownItem = $menu.Items.Add('Desligar o agente…')
 $quitItem = $menu.Items.Add('Fechar ícone')
 
+# Dono TopMost: sem ele, a confirmação nasce atrás das outras janelas.
+$topOwner = New-Object System.Windows.Forms.Form -Property @{ TopMost = $true; ShowInTaskbar = $false }
+
 $pauseItem.add_Click({
     if ($script:State -eq 'paused') { Send-Command 'resume' } else { Send-Command 'pause' }
 })
@@ -159,19 +162,19 @@ $claudePinItem.add_Click({
     if ($digits) { Send-Command "claude_pin $digits" }
 })
 $deployItem.add_Click({
-    $answer = [System.Windows.Forms.MessageBox]::Show(
+    $answer = [System.Windows.Forms.MessageBox]::Show($topOwner,
         'Publicar a skill na Amazon (nome de chamada e verbos)? Uma janela vai mostrar o andamento.',
         $AppName, [System.Windows.Forms.MessageBoxButtons]::YesNo, [System.Windows.Forms.MessageBoxIcon]::Question)
     if ($answer -eq [System.Windows.Forms.DialogResult]::Yes) { Send-Command 'deploy' }
 })
 $updateItem.add_Click({
-    $answer = [System.Windows.Forms.MessageBox]::Show(
+    $answer = [System.Windows.Forms.MessageBox]::Show($topOwner,
         'Atualizar O Monstro com a versão do repositório? O instalador vai abrir (pede administrador); responda Sim para manter a configuração.',
         $AppName, [System.Windows.Forms.MessageBoxButtons]::YesNo, [System.Windows.Forms.MessageBoxIcon]::Question)
     if ($answer -eq [System.Windows.Forms.DialogResult]::Yes) { Send-Command 'update' }
 })
 $shutdownItem.add_Click({
-    $answer = [System.Windows.Forms.MessageBox]::Show(
+    $answer = [System.Windows.Forms.MessageBox]::Show($topOwner,
         'Desligar o agente? A Alexa não conseguirá executar ações até o próximo reinício do Windows.',
         $AppName, [System.Windows.Forms.MessageBoxButtons]::YesNo, [System.Windows.Forms.MessageBoxIcon]::Warning)
     if ($answer -eq [System.Windows.Forms.DialogResult]::Yes) { Send-Command 'shutdown' }
