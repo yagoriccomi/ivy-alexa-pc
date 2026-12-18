@@ -60,9 +60,11 @@ function isHelperOk(reply) {
  * @param {{ activeCurrent: Function, previousFor: Function, isActive: Function, remember: Function, release: Function }} [deps.claudeChats]
  * @param {(text: string) => void} [deps.notify]   balão perto do relógio
  */
+const CLAUDE_GATED_ACTIONS = Object.freeze(['perguntar_claude', 'claude_code_ordem']);
+
 function createInternalRunner({
     inputHelper, loadPrograms, launcher, logger, claudeJobs, sessionLock, claudeFolders, claudeChats, notify = () => {},
-    setTimer = setTimeout, closeGraceMs = CLOSE_GRACE_MS,
+    isClaudeEnabled = () => true, setTimer = setTimeout, closeGraceMs = CLOSE_GRACE_MS,
 }) {
     async function helper(verb, argument) {
         const reply = await inputHelper.run(verb, argument);
@@ -193,6 +195,8 @@ function createInternalRunner({
         async run(actionId, params) {
             const handler = handlers[actionId];
             if (!handler) return { ok: false };
+            // Claude Code desligado (padrão da instalação): perguntas e ordens recusadas; o PIN continua valendo quando ligado.
+            if (CLAUDE_GATED_ACTIONS.includes(actionId) && !isClaudeEnabled()) return { ok: false };
             return handler(params);
         },
         actionIds: Object.keys(handlers),

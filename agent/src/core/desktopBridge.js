@@ -26,6 +26,10 @@ function sanitizeResult(message) {
     return { ok: false, status: message.status, choices };
 }
 const { MAX_SYNC_TIMEOUT_MS } = require('../config/localActions');
+
+// O dono tem até 2 min para responder "Parear com esta Alexa?"; sem resposta conta como Não.
+const PAIRING_ANSWER_TIMEOUT_MS = 2 * 60 * 1000;
+const PAIRING_CODE_PATTERN = /^\d{6}$/;
 const {
     HANDSHAKE_TIMEOUT_MS, ChannelMessage, ProofRole, createNonce, computeProof, proofMatches, attachLineChannel, listenOnLoopback,
 } = require('../desktop/localChannel');
@@ -38,8 +42,12 @@ const {
  * @param {() => object} deps.getStatus         estado atual para enviar ao ícone
  * @param {(paused: boolean) => void} deps.onPauseChange
  * @param {() => void} deps.onShutdownRequested
+ * @param {() => Promise<string|undefined>} [deps.onPairingCodeRequested]  gera e republica um código novo
  */
-function createDesktopBridge({ endpointFile, pipeSecret, logger, getStatus, onPauseChange, onShutdownRequested, executeTimeoutMs = MAX_SYNC_TIMEOUT_MS }) {
+function createDesktopBridge({
+    endpointFile, pipeSecret, logger, getStatus, onPauseChange, onShutdownRequested,
+    onPairingCodeRequested = async () => undefined, executeTimeoutMs = MAX_SYNC_TIMEOUT_MS, pairingTimeoutMs = PAIRING_ANSWER_TIMEOUT_MS,
+}) {
     let session;
     let nextRequestId = 1;
     const pending = new Map();
@@ -50,9 +58,13 @@ function createDesktopBridge({ endpointFile, pipeSecret, logger, getStatus, onPa
     }
 
     function handleSessionMessage(message) {
-        if (message.type === ChannelMessage.RESULT && pending.has(message.id)) {
-            pending.get(message.id)(sanitizeResult(message));
+        if ((message.type === ChannelMessage.RESULT || message.type === ChannelMessage.PAIR_ANSWER) && pending.has(message.id)) {
+            pending.get(message.id)(message.type === ChannelMessage.RESULT ? sanitizeResult(message) : message.accepted === true);
             pending.delete(message.id);
+        } else if (message.type === ChannelMessage.PAIR_CODE_REQUEST) {
+            Promise.resolve().then(onPairingCodeRequested).then((code) => {
+                if (session && PAIRING_CODE_PATTERN.test(code || '')) session.channel.send({ type: ChannelMessage.PAIR_CODE, code });
+            }).catch((error) => logger.warn({ event: 'pairing_code_failed', errorName: error.name }));
         } else if (message.type === ChannelMessage.PAUSE || message.type === ChannelMessage.RESUME) {
             onPauseChange(message.type === ChannelMessage.PAUSE);
             publishStatus();
@@ -108,6 +120,22 @@ function createDesktopBridge({ endpointFile, pipeSecret, logger, getStatus, onPa
 
     const server = net.createServer(onConnection);
 
+    /** Envia à sessão e espera a resposta com o mesmo id; nunca rejeita. */
+    function request(message, timeoutMs, fallback) {
+        const id = nextRequestId++;
+        return new Promise((resolve) => {
+            const timer = setTimeout(() => {
+                pending.delete(id);
+                resolve(fallback);
+            }, timeoutMs);
+            pending.set(id, (result) => {
+                clearTimeout(timer);
+                resolve(result);
+            });
+            session.channel.send({ ...message, id });
+        });
+    }
+
     function publishStatus() {
         if (session) session.channel.send({ type: ChannelMessage.STATUS, ...getStatus() });
     }
@@ -123,18 +151,18 @@ function createDesktopBridge({ endpointFile, pipeSecret, logger, getStatus, onPa
         /** @returns {Promise<{ ok: boolean, reason?: string, status?: string, choices?: string[] }>} nunca rejeita */
         execute(actionId, params) {
             if (!session) return Promise.resolve({ ok: false, reason: 'no_desktop_session' });
-            const id = nextRequestId++;
-            return new Promise((resolve) => {
-                const timer = setTimeout(() => {
-                    pending.delete(id);
-                    resolve({ ok: false, reason: 'desktop_timeout' });
-                }, executeTimeoutMs);
-                pending.set(id, (result) => {
-                    clearTimeout(timer);
-                    resolve(result);
-                });
-                session.channel.send({ type: ChannelMessage.EXECUTE, id, actionId, params });
-            });
+            return request({ type: ChannelMessage.EXECUTE, actionId, params }, executeTimeoutMs, { ok: false, reason: 'desktop_timeout' })
+                .then((result) => (result && typeof result === 'object' ? result : { ok: false, reason: 'desktop_disconnected' }));
+        },
+        /** Pergunta "Parear com esta Alexa? Número NN" na bandeja. Sem sessão, sem resposta ou queda = false. */
+        askPairing(number) {
+            if (!session) return Promise.resolve(false);
+            return request({ type: ChannelMessage.PAIR_ASK, number: String(number) }, pairingTimeoutMs, false)
+                .then((answer) => answer === true);
+        },
+        /** Balão na bandeja (texto fixo do núcleo). */
+        notify(text) {
+            if (session) session.channel.send({ type: ChannelMessage.NOTIFY, text: String(text) });
         },
     };
 }

@@ -29,3 +29,6 @@ desktop.ini
 # Release e temporários
 installer/Output/
 .tmp-*/
+
+# Broker comum embutido no pacote (senha): nunca no Git.
+agent/build/broker.json

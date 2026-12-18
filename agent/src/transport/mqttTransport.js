@@ -49,8 +49,9 @@ function createPersistentMqttTransport({ url, username, password, clientId, logg
             handlers.set(topic, onMessage);
             if (client.connected) await client.subscribeAsync(topic, { qos: QOS_AT_LEAST_ONCE });
         },
-        async publish(topic, payload) {
-            await client.publishAsync(topic, payload, { qos: QOS_AT_LEAST_ONCE, retain: false });
+        /** retain só para o pedido de pareamento e o pair_ok (a skill lê depois). */
+        async publish(topic, payload, { retain = false } = {}) {
+            await client.publishAsync(topic, payload, { qos: QOS_AT_LEAST_ONCE, retain: retain === true });
         },
         async close() {
             await client.endAsync();

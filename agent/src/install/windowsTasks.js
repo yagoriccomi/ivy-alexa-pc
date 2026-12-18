@@ -10,6 +10,7 @@ const CORE_TASK = `\\${TASK_FOLDER}\\Nucleo`;
 const DESKTOP_TASK = `\\${TASK_FOLDER}\\Area de trabalho`;
 const USER_SID = /^S-1-5-21(-\d{1,10}){3,4}$/;
 const SYSTEM32 = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32');
+const CORE_REPEAT_INTERVAL = 'PT5M';
 const SCHTASKS_EXE = path.join(SYSTEM32, 'schtasks.exe');
 // node.exe é aplicativo de console: na sessão interativa abriria uma janela preta. O conhost em modo
 // headless hospeda o console sem janela nenhuma.
@@ -78,7 +79,10 @@ ${settingsXml()}
 function coreTaskXml({ userSid, nodePath, appPath }) {
     return taskXml({
         description: 'Ivy: núcleo do agente (executa ações pedidas pela Alexa). Inicia com o Windows.',
-        trigger: `<BootTrigger><Enabled>true</Enabled><Delay>${BOOT_DELAY}</Delay></BootTrigger>`,
+        // Repete a cada 5 min: depois de uma atualização (que para o núcleo) ele volta sozinho, sem admin.
+        trigger: `<BootTrigger><Enabled>true</Enabled><Delay>${BOOT_DELAY}</Delay></BootTrigger>`
+            + `<TimeTrigger><Repetition><Interval>${CORE_REPEAT_INTERVAL}</Interval></Repetition>`
+            + `<StartBoundary>2026-01-01T00:00:00</StartBoundary><Enabled>true</Enabled></TimeTrigger>`,
         userSid,
         logonType: 'S4U',
         nodePath,
@@ -132,5 +136,6 @@ module.exports = {
     registerTask,
     runTask: (taskName) => runSchtasks(['/Run', '/TN', taskName], { ignoreFailure: true }),
     stopTask: (taskName) => runSchtasks(['/End', '/TN', taskName], { ignoreFailure: true }),
+    taskExists: (taskName) => runSchtasks(['/Query', '/TN', taskName], { ignoreFailure: true }),
     deleteTask: (taskName) => runSchtasks(['/Delete', '/TN', taskName, '/F'], { ignoreFailure: true }),
 };

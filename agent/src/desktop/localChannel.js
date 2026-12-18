@@ -29,6 +29,11 @@ const ChannelMessage = Object.freeze({
     PAUSE: 'pause',
     RESUME: 'resume',
     SHUTDOWN: 'shutdown',
+    PAIR_ASK: 'pair_ask',               // núcleo -> sessão: "Parear com esta Alexa? Número NN"
+    PAIR_ANSWER: 'pair_answer',         // sessão -> núcleo: resposta do dono (Sim/Não)
+    PAIR_CODE_REQUEST: 'pair_code_req', // sessão -> núcleo: gerar e republicar código de pareamento
+    PAIR_CODE: 'pair_code',             // núcleo -> sessão: código novo (6 dígitos)
+    NOTIFY: 'notify',                   // núcleo -> sessão: balão com texto fixo do núcleo
 });
 
 function createNonce() {

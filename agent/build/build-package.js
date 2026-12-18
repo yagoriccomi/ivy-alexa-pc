@@ -13,6 +13,8 @@ const childProcess = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const esbuild = require('esbuild');
+const { loadBrokerConfig, loadSkillPublicKey } = require('../src/install/secretsFactory');
+const { DEV_BROKER_FILE, DEV_SKILL_KEY_FILE } = require('../src/config/packageConfig');
 
 const AGENT_DIR = path.resolve(__dirname, '..');
 const PACKAGE_DIR = path.join(AGENT_DIR, 'dist', 'Ivy');
@@ -46,6 +48,9 @@ async function main() {
     if (nodeMajor < MIN_NODE_MAJOR) throw new Error(`Node ${MIN_NODE_MAJOR}+ necessário`);
     assertOfficialNodeRuntime(process.execPath);
 
+    // Broker comum (gitignored; modelo broker.example.json) e chave pública da skill vão DENTRO do bundle.
+    const broker = loadBrokerConfig(DEV_BROKER_FILE);
+    const skillPublicKey = loadSkillPublicKey(DEV_SKILL_KEY_FILE);
     fs.rmSync(PACKAGE_DIR, { recursive: true, force: true });
     fs.mkdirSync(APP_DIR, { recursive: true });
 
@@ -59,7 +64,11 @@ async function main() {
         outfile: path.join(APP_DIR, 'ivy.cjs'),
         external: ['bufferutil', 'utf-8-validate'],
         // O agente instalado precisa saber onde está o repositório para "Publicar atualização".
-        define: { 'process.env.IVY_REPO_DIR': JSON.stringify(path.resolve(AGENT_DIR, '..')) },
+        define: {
+            'process.env.IVY_REPO_DIR': JSON.stringify(path.resolve(AGENT_DIR, '..')),
+            'process.env.IVY_EMBEDDED_BROKER': JSON.stringify(JSON.stringify(broker)),
+            'process.env.IVY_EMBEDDED_SKILL_PUBLIC_KEY': JSON.stringify(skillPublicKey),
+        },
         legalComments: 'none',
         logLevel: 'warning',
     });
