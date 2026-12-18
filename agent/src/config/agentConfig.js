@@ -3,6 +3,8 @@
 const fs = require('fs');
 const { protocol } = require('../shared');
 
+// pcKey v3: 32 bytes em base64url (43 caracteres).
+const PC_KEY_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 const TLS_MQTT_URL = /^mqtts:\/\/[a-z0-9.-]+(:\d{2,5})?$/i;
 
 class ConfigError extends Error {
@@ -20,9 +22,7 @@ function isNonEmptyString(value) {
 function validateAgentConfig(config) {
     if (!config || typeof config !== 'object') throw new ConfigError('config_not_object');
     if (!protocol.DEVICE_ID_PATTERN.test(config.deviceId || '')) throw new ConfigError('invalid_device_id');
-    if (!isNonEmptyString(config.hmacSecret) || config.hmacSecret.length < protocol.MIN_SECRET_LENGTH) {
-        throw new ConfigError('invalid_hmac_secret');
-    }
+    if (!PC_KEY_PATTERN.test(config.pcKey || '')) throw new ConfigError('invalid_pc_key');
     if (!isNonEmptyString(config.pipeSecret) || config.pipeSecret.length < protocol.MIN_SECRET_LENGTH) {
         throw new ConfigError('invalid_pipe_secret');
     }
@@ -31,9 +31,10 @@ function validateAgentConfig(config) {
     if (!isNonEmptyString(mqtt.username) || !isNonEmptyString(mqtt.password)) throw new ConfigError('invalid_mqtt_credentials');
     return Object.freeze({
         deviceId: config.deviceId,
-        hmacSecret: config.hmacSecret,
+        pcKey: config.pcKey,
         pipeSecret: config.pipeSecret,
         mqtt: Object.freeze({ url: mqtt.url, username: mqtt.username, password: mqtt.password }),
+        claudeEnabled: config.claudeEnabled === true,
     });
 }
 
