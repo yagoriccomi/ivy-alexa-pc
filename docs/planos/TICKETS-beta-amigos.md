@@ -53,14 +53,14 @@ Status: done · Nível: medio · Blocked by: —
 - Pronto: testes com rede falsa (versão igual, maior, assinatura errada, hash errado, falha de rede).
 
 ## T5 — Release: Setup e publicação
-Status: claimed · Nível: medio · Blocked by: T0
+Status: done · Nível: medio · Blocked by: T0
 - Script do Inno Setup: instala na pasta do usuário, desinstalar em "Aplicativos", chama o assistente do agente; modo de atualização silencioso sem admin.
 - Comando único no PC do dono: testes → pacote → Setup → manifesto assinado (chave privada fora do Git) → release em pré-lançamento no GitHub, em **rascunho** até o dono publicar. Lembra de enviar o Setup como falso positivo à Microsoft e à Kaspersky.
 - Gerador do par de chaves de assinatura de release.
 - Pronto: teste do gerador/assinador de manifesto; Setup gerado localmente.
 
 ## T6 — Documentação
-Status: claimed · Nível: medio · Blocked by: T0
+Status: done · Nível: medio · Blocked by: T0
 - README para amigos: o que é, convite do beta, baixar e instalar (aviso "Fornecedor desconhecido" e antivírus), parear, frases, Rotina para outro nome, Claude Code opcional, "Copiar log" para pedir ajuda, desinstalar.
 - `PRIVACY.md` (contato yago.riccomi.s@gmail.com), `docs/DEPLOY.md` (fluxo novo do dono), `CLAUDE.md` (regras novas: v3, cadastro de PCs, pastas, atualização), descrição do GitHub proposta.
 - Pronto: leitura; nenhum caminho ou frase contradiz o código.
