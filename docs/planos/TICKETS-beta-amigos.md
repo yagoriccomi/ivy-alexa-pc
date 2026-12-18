@@ -11,14 +11,14 @@ Nomes fixos (valem para todos os tickets):
 ---
 
 ## T0 — Rebranding para Ivy
-Status: ready-for-agent · Nível: medio · Blocked by: —
+Status: done · Nível: medio · Blocked by: —
 - Todo texto para o usuário, nome de arquivo, pasta, tarefa agendada, constante e teste que diz "O Monstro"/"o monstro"/`OMonstro`/`o-monstro` passa a Ivy (nomes fixos acima).
 - Nome de chamada versionado no modelo de voz: "a ivy". Frases de ajuda e de `speech.js` falam "a Ivy".
 - Fora: `lambda/protocol/` (T1), `README.md`, `docs/`, `CLAUDE.md` (T6), migração de pastas antigas (T3).
 - Pronto: `npm test` verde em `lambda/` e `agent/`; `grep -ri "monstro"` fora das exceções vazio.
 
 ## T1 — Protocolo v3 com cifra por PC e pareamento
-Status: ready-for-agent · Nível: alto · Blocked by: —
+Status: claimed · Nível: alto · Blocked by: —
 - Cada PC tem chave própria de cifra e de assinatura. Comando e ack vão cifrados (ninguém que vê o broker lê o conteúdo) e assinados; validade de 30 s e anti-replay seguem.
 - Pareamento: o PC publica, retido, num tópico aleatório, os dados de pareamento cifrados para a chave pública da skill (só a skill lê). Os dados trazem o código de 6 dígitos, o `deviceId` e as chaves do PC. A skill acha o pareamento pelo código, sem que quem vê o broker consiga descobrir o código.
 - Confirmação: a skill manda ao PC um número de confirmação de 2 dígitos que a Alexa também fala; o PC só responde "confirmado" (assinado) depois do Sim na bandeja.
@@ -46,14 +46,14 @@ Status: ready-for-agent · Nível: alto · Blocked by: T0, T1
 - Pronto: testes do agente verdes; instalação real numa pasta de teste.
 
 ## T4 — Agente: auto atualização
-Status: ready-for-agent · Nível: medio · Blocked by: —
+Status: done · Nível: medio · Blocked by: —
 - Módulo novo, sem ligar no `main.js` (o coordenador liga depois).
 - Ao ligar: consulta as releases do repositório (inclui pré-lançamento), escolhe a maior versão acima da atual, baixa `manifest.json` + `manifest.sig`, confere a assinatura Ed25519 com a chave pública embutida, baixa o Setup e confere o `sha256` do manifesto. Tudo certo: roda o Setup silencioso em modo de atualização e encerra. Qualquer falha: mantém a versão atual e registra.
 - Sem dependência nova. HTTPS só para `api.github.com` e `github.com`/`objects.githubusercontent.com`.
 - Pronto: testes com rede falsa (versão igual, maior, assinatura errada, hash errado, falha de rede).
 
 ## T5 — Release: Setup e publicação
-Status: ready-for-agent · Nível: medio · Blocked by: T0
+Status: claimed · Nível: medio · Blocked by: T0
 - Script do Inno Setup: instala na pasta do usuário, desinstalar em "Aplicativos", chama o assistente do agente; modo de atualização silencioso sem admin.
 - Comando único no PC do dono: testes → pacote → Setup → manifesto assinado (chave privada fora do Git) → release em pré-lançamento no GitHub, em **rascunho** até o dono publicar. Lembra de enviar o Setup como falso positivo à Microsoft e à Kaspersky.
 - Gerador do par de chaves de assinatura de release.
