@@ -14,7 +14,7 @@ const fs = require('fs');
 const path = require('path');
 const esbuild = require('esbuild');
 const { loadBrokerConfig, loadSkillPublicKey } = require('../src/install/secretsFactory');
-const { DEV_BROKER_FILE, DEV_SKILL_KEY_FILE } = require('../src/config/packageConfig');
+const { DEV_BROKER_FILE, DEV_SKILL_KEY_FILE, DEV_RELEASE_KEY_FILE } = require('../src/config/packageConfig');
 
 const AGENT_DIR = path.resolve(__dirname, '..');
 const PACKAGE_DIR = path.join(AGENT_DIR, 'dist', 'Ivy');
@@ -68,6 +68,7 @@ async function main() {
             'process.env.IVY_REPO_DIR': JSON.stringify(path.resolve(AGENT_DIR, '..')),
             'process.env.IVY_EMBEDDED_BROKER': JSON.stringify(JSON.stringify(broker)),
             'process.env.IVY_EMBEDDED_SKILL_PUBLIC_KEY': JSON.stringify(skillPublicKey),
+            'process.env.IVY_EMBEDDED_RELEASE_PUBLIC_KEY': JSON.stringify(fs.readFileSync(DEV_RELEASE_KEY_FILE, 'utf8')),
         },
         legalComments: 'none',
         logLevel: 'warning',

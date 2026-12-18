@@ -37,8 +37,11 @@ const { createSessionLock } = require('./claude/sessionLock');
 const { createClaudeFolders } = require('./claude/claudeFolders');
 const { createClaudeChats } = require('./claude/claudeChats');
 const { isPackagedInstall, DEV_ASSET_PATHS, assetPath } = require('./assets');
+const os = require('os');
+const { createUpdater } = require('./update/updater');
+const updateNetwork = require('./update/network');
 
-const VERSION = '2.0.0';
+const VERSION = require('../package.json').version;
 const EXIT_FAILURE = 1;
 
 function installGlobalErrorHandlers(logger) {
@@ -114,6 +117,22 @@ async function runCore() {
     });
     pairing = createPairingPublisher({ config, transport, skillPublicKey: packageConfig.skillPublicKey() });
     await core.start();
+    if (isPackagedInstall()) checkForUpdate(logger);
+}
+
+/** Ao ligar: release nova assinada pelo dono roda o Setup silencioso (ele encerra este processo). */
+function checkForUpdate(logger) {
+    const updater = createUpdater({
+        currentVersion: VERSION,
+        publicKeyPem: packageConfig.releasePublicKey(),
+        ...updateNetwork,
+        tempDir: path.join(os.tmpdir(), 'ivy-update'),
+        logger: {
+            info: (detail) => logger.info({ event: 'update', detail }),
+            warn: (detail) => logger.warn({ event: 'update_failed', detail }),
+        },
+    });
+    updater.checkAndUpdate().catch(() => {});
 }
 
 /** Abre um arquivo no Bloco de Notas (lista de programas, rotinas sugeridas). */

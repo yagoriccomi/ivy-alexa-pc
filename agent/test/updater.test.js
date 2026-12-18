@@ -146,3 +146,11 @@ test('motivo da falha nao vaza caminho do usuario', async () => {
     assert.equal(result.status, 'failed');
     assert.ok(!result.reason.includes('fulano'), result.reason);
 });
+
+test('a chave de release versionada é a que o núcleo usa e o placeholder recusa tudo', () => {
+    const packageConfig = require('../src/config/packageConfig');
+    const pem = packageConfig.releasePublicKey();
+    assert.equal(pem, require('node:fs').readFileSync(packageConfig.DEV_RELEASE_KEY_FILE, 'utf8'));
+    const { verifyManifest: verify } = require('../src/update/updater');
+    assert.equal(verify(Buffer.from('{}'), 'AAAA', 'chave-invalida'), false);
+});

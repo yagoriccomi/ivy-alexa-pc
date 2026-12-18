@@ -3,6 +3,7 @@
  * Dados embutidos no pacote pelo build (esbuild define): broker comum e chave pública da skill.
  * Em desenvolvimento (sem build), lê os arquivos do repositório; ausentes, erro claro.
  */
+const fs = require('fs');
 const path = require('path');
 const { loadBrokerConfig, loadSkillPublicKey } = require('../install/secretsFactory');
 
@@ -20,4 +21,12 @@ function skillPublicKey() {
     return loadSkillPublicKey(DEV_SKILL_KEY_FILE);
 }
 
-module.exports = { brokerConfig, skillPublicKey, DEV_BROKER_FILE, DEV_SKILL_KEY_FILE };
+const DEV_RELEASE_KEY_FILE = path.join(__dirname, '..', 'update', 'release-public-key.pem');
+
+/** Chave Ed25519 pública de release (PEM). Placeholder = nenhuma atualização aceita. */
+function releasePublicKey() {
+    if (process.env.IVY_EMBEDDED_RELEASE_PUBLIC_KEY) return process.env.IVY_EMBEDDED_RELEASE_PUBLIC_KEY;
+    return fs.readFileSync(DEV_RELEASE_KEY_FILE, 'utf8');
+}
+
+module.exports = { brokerConfig, skillPublicKey, releasePublicKey, DEV_RELEASE_KEY_FILE, DEV_BROKER_FILE, DEV_SKILL_KEY_FILE };
