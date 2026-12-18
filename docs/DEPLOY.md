@@ -21,7 +21,7 @@ scripts/deploy.ps1
  ├─ 2. skill (Alexa-hosted)
  │    ├─ clone local em %LOCALAPPDATA%\Ivy\deploy\skill  (ask init na 1ª vez; git pull nas outras)
  │    ├─ node scripts/prepare-deploy.js → copia lambda/ e gera o modelo de voz com:
- │    │     • nome de chamada de %LOCALAPPDATA%\Ivy\preferencias.json  ("a ivy")
+ │    │     • nome de chamada fixo "a ivy" (outro nome = Rotina da Alexa)
  │    │     • só os verbos PADRÃO (o programas.json do dono NÃO entra na skill compartilhada)
  │    ├─ git commit + git push origin HEAD:master  → a Amazon compila o CÓDIGO em "development"
  │    ├─ ask smapi set-interaction-model           → envia o MODELO DE VOZ (o push não aplica o modelo)
