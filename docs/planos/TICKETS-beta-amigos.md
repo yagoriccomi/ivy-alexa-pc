@@ -26,7 +26,7 @@ Status: done · Nível: alto · Blocked by: —
 - Pronto: testes do protocolo (cifra, adulteração, replay, validade, pareamento, confirmação) verdes.
 
 ## T2 — Skill: cadastro de PCs, parear e roteamento por conta
-Status: claimed · Nível: alto · Blocked by: T0, T1
+Status: done · Nível: alto · Blocked by: T0, T1
 - A skill guarda, no próprio armazenamento, o PC de cada conta (identificada só pelo hash). Conta sem PC ouve como parear.
 - Frase "parear <código>": acha o pareamento, manda a confirmação ao PC, fala o número e espera "pronto"; grava o PC só com a confirmação assinada. Parear de novo substitui o PC anterior.
 - Lista de contas permitidas deixa de existir. Voice ID segue opcional.
