@@ -1,12 +1,12 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const protocol = require('../protocol/message');
 const { createSecretsLoader, validateSecrets, SecretsError, SECRETS_OBJECT_KEY } = require('../config/secretsLoader');
 
 const VALID_SECRETS = {
     skillId: 'amzn1.ask.skill.00000000-0000-0000-0000-000000000000',
-    deviceId: 'pc-teste-1234',
-    hmacSecret: 'x'.repeat(43),
+    skillPrivateKey: protocol.generateSkillKeyPair().privateKey,
     mqtt: { url: 'mqtts://exemplo.s1.eu.hivemq.cloud:8883', username: 'alexa-ivy', password: 'senha-de-teste' },
 };
 
@@ -26,7 +26,7 @@ test('shouldLoadAndCacheSecretsFromS3', async () => {
     });
     const first = await loadSecrets();
     await loadSecrets();
-    assert.equal(first.deviceId, 'pc-teste-1234');
+    assert.equal(first.skillPrivateKey, VALID_SECRETS.skillPrivateKey);
     assert.equal(reads, 1);
 });
 
@@ -41,7 +41,7 @@ test('shouldRetryAfterFailedRead', async () => {
         },
     });
     await assert.rejects(loadSecrets());
-    assert.equal((await loadSecrets()).deviceId, 'pc-teste-1234');
+    assert.equal((await loadSecrets()).skillId, VALID_SECRETS.skillId);
 });
 
 test('shouldFailWithoutBucket', async () => {
@@ -59,18 +59,30 @@ test('shouldRequireTlsBrokerUrl', () => {
         validateSecrets({ ...VALID_SECRETS, mqtt: { ...VALID_SECRETS.mqtt, url: 'mqtt://sem-tls:1883' } }));
 });
 
-test('shouldRequireLongHmacSecret', () => {
-    assertSecretsError('invalid_hmac_secret', () => validateSecrets({ ...VALID_SECRETS, hmacSecret: 'curta' }));
+test('shouldRequireSkillPrivateKey', () => {
+    assertSecretsError('invalid_skill_private_key', () => validateSecrets({ ...VALID_SECRETS, skillPrivateKey: 'curta' }));
 });
 
 test('shouldRequireAlexaSkillId', () => {
     assertSecretsError('invalid_skill_id', () => validateSecrets({ ...VALID_SECRETS, skillId: 'qualquer' }));
 });
 
-test('shouldAcceptOptionalUserHashAllowList', () => {
-    const secrets = validateSecrets({ ...VALID_SECRETS, allowedUserIdHashes: ['a'.repeat(64)] });
-    assert.deepEqual([...secrets.allowedUserIdHashes], ['a'.repeat(64)]);
-    assertSecretsError('invalid_user_hashes', () => validateSecrets({ ...VALID_SECRETS, allowedUserIdHashes: ['amzn1.ask.account.X'] }));
+test('shouldNotExposeGlobalDeviceOrAllowList', () => {
+    const secrets = validateSecrets({ ...VALID_SECRETS, deviceId: 'pc-velho-1234', hmacSecret: 'x'.repeat(43), allowedUserIdHashes: ['a'.repeat(64)] });
+    assert.deepEqual(Object.keys(secrets).sort(), ['allowedPersonIdHashes', 'mqtt', 'skillId', 'skillPrivateKey']);
+});
+
+test('shouldReturnUndefinedForMissingObjectAndWriteJson', async () => {
+    const { createS3ObjectStore } = require('../config/secretsLoader');
+    const written = [];
+    const fakeV2 = { S3: function S3() {
+        this.getObject = () => ({ promise: async () => { throw Object.assign(new Error('x'), { code: 'NoSuchKey' }); } });
+        this.putObject = (params) => ({ promise: async () => { written.push(params); } });
+    } };
+    const store = createS3ObjectStore({ region: 'us-east-1', requireModule: () => fakeV2 });
+    assert.equal(await store.readObject('b', 'devices/x.json'), undefined);
+    await store.writeObject('b', 'devices/x.json', '{}');
+    assert.deepEqual(written, [{ Bucket: 'b', Key: 'devices/x.json', Body: '{}', ContentType: 'application/json' }]);
 });
 
 test('shouldReadSecretsWithRuntimeAwsSdkV2WhenAvailable', async () => {

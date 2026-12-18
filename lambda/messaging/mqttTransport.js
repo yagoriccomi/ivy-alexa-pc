@@ -6,6 +6,13 @@ const CONNECT_TIMEOUT_MS = 2500;
 const QOS_AT_LEAST_ONCE = 1;
 const CLIENT_ID_PREFIX = 'alexa-';
 
+/** Filtro MQTT com "+" (um nível); "#" não é usado pela skill. */
+function topicMatches(filter, topic) {
+    const filterParts = filter.split('/');
+    const topicParts = topic.split('/');
+    return filterParts.length === topicParts.length && filterParts.every((part, index) => part === '+' || part === topicParts[index]);
+}
+
 async function connectMqttTransport({ url, username, password }) {
     const mqtt = require('mqtt');
     const client = await mqtt.connectAsync(url, {
@@ -17,18 +24,18 @@ async function connectMqttTransport({ url, username, password }) {
         connectTimeout: CONNECT_TIMEOUT_MS,
         rejectUnauthorized: true,
     });
-    const handlers = new Map();
+    const handlers = [];
     client.on('message', (topic, payload) => {
-        const handler = handlers.get(topic);
-        if (handler) handler(payload);
+        for (const { filter, onMessage } of handlers) if (topicMatches(filter, topic)) onMessage(payload, topic);
     });
     return {
         async subscribe(topic, onMessage) {
-            handlers.set(topic, onMessage);
+            handlers.push({ filter: topic, onMessage });
             await client.subscribeAsync(topic, { qos: QOS_AT_LEAST_ONCE });
         },
-        async publish(topic, payload) {
-            await client.publishAsync(topic, payload, { qos: QOS_AT_LEAST_ONCE, retain: false });
+        /** retain + payload vazio apaga a mensagem retida do tópico (usado ao concluir o pareamento). */
+        async publish(topic, payload, { retain = false } = {}) {
+            await client.publishAsync(topic, payload, { qos: QOS_AT_LEAST_ONCE, retain });
         },
         async close() {
             await client.endAsync();
@@ -36,4 +43,4 @@ async function connectMqttTransport({ url, username, password }) {
     };
 }
 
-module.exports = { connectMqttTransport };
+module.exports = { connectMqttTransport, topicMatches };
