@@ -13,7 +13,7 @@ Projeto em **beta por convite**: a skill da Alexa é do dono do projeto (Yago) e
 2. **Baixe o instalador.** Em [Releases](https://github.com/yagoriccomi/ivy-alexa-pc/releases), baixe `Ivy-Setup-<versão>.exe`. As versões são pré-lançamentos.
 3. **Instale.** Dê dois cliques. O Windows vai mostrar "Fornecedor desconhecido" (SmartScreen): clique em **Mais informações → Executar assim mesmo**. O instalador pede administrador uma vez e instala na sua pasta de usuário (`%LOCALAPPDATA%\Programs\Ivy`).
 4. **Anote o código.** No fim da instalação aparece um código de 6 dígitos, válido por 15 minutos.
-5. **Pareie.** Diga: **"Alexa, pede para a Ivy parear 123456"** (com o seu código). A Alexa fala um número de 2 dígitos e a bandeja do Windows pergunta **"Parear com esta Alexa? Número NN"**. Confira o número e clique **Sim**.
+5. **Pareie.** Diga: **"Alexa, pede para a Ivy parear 123456"** (com o seu código). A Alexa fala um número de 2 dígitos e a bandeja do Windows pergunta **"Parear com esta Alexa? Número NN"**. Confira o número, clique **Sim** e, em até 30 segundos, diga **"pronto"** para a Alexa.
 
 Pronto: a sua conta Alexa comanda só o seu PC. A Ivy se atualiza sozinha ao ligar o PC (só aceita atualização assinada pelo dono).
 

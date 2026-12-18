@@ -48,6 +48,14 @@ if (-not $SemPublicar -and -not (Get-Command 'gh' -ErrorAction SilentlyContinue)
 $keyPath = if ($env:IVY_RELEASE_KEY) { $env:IVY_RELEASE_KEY } else { Join-Path $env:USERPROFILE '.ivy-release\release-private.pem' }
 if (-not (Test-Path -LiteralPath $keyPath)) { Fail "Chave de release ausente ($keyPath). Rode: node scripts\release\gerar-chave-release.js" }
 
+Write-Step 'Credencial comum do broker'
+$brokerFile = Join-Path $AgentDir 'build\broker.json'
+if (-not (Test-Path -LiteralPath $brokerFile)) { Fail "agent\build\broker.json ausente (modelo: broker.example.json)." }
+# ponytail: confere so o nome do usuario MQTT; ACL restrita no HiveMQ e responsabilidade do dono.
+if ((Get-Content -LiteralPath $brokerFile -Raw | ConvertFrom-Json).username -ne 'ivy-pc') {
+    Fail "broker.json precisa usar o usuario comum 'ivy-pc' (vai dentro do Setup publico). Nunca a credencial pessoal."
+}
+
 Write-Step 'Conferindo arvore limpa'
 $dirty = git -C $RepoDir status --porcelain
 if ($dirty) { Fail "Ha mudancas nao commitadas:`n$dirty" }
