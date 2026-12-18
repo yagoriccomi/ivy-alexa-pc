@@ -30,18 +30,18 @@
       "isAvailableWorldwide": true,
       "locales": {
         "pt-BR": {
-          "description": "Uso pessoal. Diga \"Alexa, pede para o monstro abrir a Netflix\" ou \"desligar o computador em 30 minutos\" e o agente instalado no seu PC executa somente ações cadastradas por você, com confirmação por voz para ações sensíveis.",
+          "description": "Uso pessoal. Diga \"Alexa, pede para a ivy abrir a Netflix\" ou \"desligar o computador em 30 minutos\" e o agente instalado no seu PC executa somente ações cadastradas por você, com confirmação por voz para ações sensíveis.",
           "examplePhrases": [
-            "Alexa, pede para o monstro abrir a Netflix",
-            "Alexa, pede para o monstro desligar o computador em 30 minutos",
-            "Alexa, pede para o monstro rodar o backup"
+            "Alexa, pede para a ivy abrir a Netflix",
+            "Alexa, pede para a ivy desligar o computador em 30 minutos",
+            "Alexa, pede para a ivy rodar o backup"
           ],
           "keywords": [],
-          "name": "O Monstro",
+          "name": "Ivy",
           "summary": "Executa ações predefinidas no seu PC Windows por voz."
         }
       },
-      "testingInstructions": "Requer o agente O Monstro instalado em um PC Windows e o arquivo config/secrets.json no bucket S3 da skill."
+      "testingInstructions": "Requer o agente Ivy instalado em um PC Windows e o arquivo config/secrets.json no bucket S3 da skill."
     }
   }
 }

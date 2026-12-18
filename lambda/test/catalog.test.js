@@ -20,9 +20,9 @@ test('shouldKeepInteractionModelInSyncWithCatalog', () => {
         'Rode `npm run catalog:sync` em lambda/ depois de mudar o catálogo');
 });
 
-test('shouldUseInvocationNameOMonstro', () => {
+test('shouldUseInvocationNameIvy', () => {
     const model = JSON.parse(fs.readFileSync(MODEL_PATH, 'utf8'));
-    assert.equal(model.interactionModel.languageModel.invocationName, 'o monstro');
+    assert.equal(model.interactionModel.languageModel.invocationName, 'a ivy');
 });
 
 test('shouldMarkShutdownAndRestartAsRequiringConfirmation', () => {

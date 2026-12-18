@@ -39,7 +39,7 @@ const INVALID_BY_TYPE = Object.freeze({
 });
 
 module.exports = Object.freeze({
-    WELCOME: 'O monstro está pronto. O que você quer que eu faça?',
+    WELCOME: 'A Ivy está pronta. O que você quer que eu faça?',
     WELCOME_REPROMPT: 'Você pode dizer, por exemplo: abrir a Netflix.',
     HELP: 'Você pode dizer, por exemplo: pausar o vídeo, aumentar o volume, avançar 30 segundos, abrir o Discord, pesquisar no Google, ou desligar o computador em 30 minutos. O que você quer?',
     DONE: 'Feito.',

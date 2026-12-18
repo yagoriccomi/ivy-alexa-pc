@@ -5,7 +5,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-const TASK_FOLDER = 'O Monstro';
+const TASK_FOLDER = 'Ivy';
 const CORE_TASK = `\\${TASK_FOLDER}\\Nucleo`;
 const DESKTOP_TASK = `\\${TASK_FOLDER}\\Area de trabalho`;
 const USER_SID = /^S-1-5-21(-\d{1,10}){3,4}$/;
@@ -77,7 +77,7 @@ ${settingsXml()}
 /** Núcleo: sobe na inicialização do Windows, antes do logon, sem guardar senha (S4U). */
 function coreTaskXml({ userSid, nodePath, appPath }) {
     return taskXml({
-        description: 'O Monstro: núcleo do agente (executa ações pedidas pela Alexa). Inicia com o Windows.',
+        description: 'Ivy: núcleo do agente (executa ações pedidas pela Alexa). Inicia com o Windows.',
         trigger: `<BootTrigger><Enabled>true</Enabled><Delay>${BOOT_DELAY}</Delay></BootTrigger>`,
         userSid,
         logonType: 'S4U',
@@ -91,7 +91,7 @@ function coreTaskXml({ userSid, nodePath, appPath }) {
 function desktopTaskXml({ userSid, nodePath, appPath }) {
     assertUserSid(userSid);
     return taskXml({
-        description: 'O Monstro: ícone na bandeja e ações que precisam da área de trabalho.',
+        description: 'Ivy: ícone na bandeja e ações que precisam da área de trabalho.',
         trigger: `<LogonTrigger><Enabled>true</Enabled><UserId>${userSid}</UserId></LogonTrigger>`,
         userSid,
         logonType: 'InteractiveToken',
@@ -113,7 +113,7 @@ function runSchtasks(args, { ignoreFailure = false } = {}) {
 }
 
 function registerTask(taskName, xml) {
-    const xmlFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'omonstro-task-')), 'task.xml');
+    const xmlFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ivy-task-')), 'task.xml');
     fs.writeFileSync(xmlFile, `\uFEFF${xml}`, 'utf16le');
     try {
         runSchtasks(['/Create', '/TN', taskName, '/XML', xmlFile, '/F']);

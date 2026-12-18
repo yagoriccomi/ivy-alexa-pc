@@ -1,5 +1,5 @@
 {
-  "name": "o-monstro-skill",
+  "name": "ivy-skill",
   "version": "1.0.0",
   "private": true,
   "description": "Skill Alexa que envia ações predefinidas e assinadas para o agente no PC",

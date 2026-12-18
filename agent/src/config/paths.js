@@ -1,17 +1,17 @@
 'use strict';
-/* Caminhos fixos do agente. OMONSTRO_DATA_DIR só existe para testes e desenvolvimento. */
+/* Caminhos fixos do agente. IVY_DATA_DIR só existe para testes e desenvolvimento. */
 const path = require('path');
 
-const APP_FOLDER = 'OMonstro';
-const DATA_DIR = process.env.OMONSTRO_DATA_DIR
+const APP_FOLDER = 'Ivy';
+const DATA_DIR = process.env.IVY_DATA_DIR
     || path.join(process.env.ProgramData || 'C:\\ProgramData', APP_FOLDER);
 const INSTALL_DIR = path.join(process.env.ProgramFiles || 'C:\\Program Files', APP_FOLDER);
 // Pasta PRIVADA do usuário (só a sessão de desktop usa): lista de programas e preferências. Fora do Git.
-const USER_DATA_DIR = process.env.OMONSTRO_USER_DATA_DIR
+const USER_DATA_DIR = process.env.IVY_USER_DATA_DIR
     || path.join(process.env.LOCALAPPDATA || path.join(process.env.USERPROFILE || 'C:\\Users\\Default', 'AppData', 'Local'), APP_FOLDER);
 
 // Repositório de onde o pacote foi gerado (o build grava o caminho): o deploy roda o script de lá.
-const REPO_DIR = process.env.OMONSTRO_REPO_DIR || path.resolve(__dirname, '..', '..', '..');
+const REPO_DIR = process.env.IVY_REPO_DIR || path.resolve(__dirname, '..', '..', '..');
 
 module.exports = Object.freeze({
     REPO_DIR,
@@ -20,8 +20,8 @@ module.exports = Object.freeze({
     DATA_DIR,
     INSTALL_DIR,
     INSTALLED_NODE: path.join(INSTALL_DIR, 'node.exe'),
-    INSTALLED_APP: path.join(INSTALL_DIR, 'o-monstro.cjs'),
-    UNINSTALL_SCRIPT: path.join(INSTALL_DIR, 'Desinstalar O Monstro.cmd'),
+    INSTALLED_APP: path.join(INSTALL_DIR, 'ivy.cjs'),
+    UNINSTALL_SCRIPT: path.join(INSTALL_DIR, 'Desinstalar Ivy.cmd'),
     CONFIG_FILE: path.join(DATA_DIR, 'config.json'),
     ACTIONS_FILE: path.join(DATA_DIR, 'actions.json'),
     STATE_FILE: path.join(DATA_DIR, 'state.json'),

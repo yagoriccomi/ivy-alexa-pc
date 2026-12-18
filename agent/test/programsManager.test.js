@@ -9,7 +9,7 @@ const { mergeInternalActions } = require('../src/install/installer');
 const { INTERNAL_ACTION_IDS } = require('../src/internal/internalActionIds');
 
 function tempFiles() {
-    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'omonstro-manager-'));
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'ivy-manager-'));
     return {
         directory,
         files: {
@@ -31,9 +31,9 @@ function fakeScan(result) {
 
 test('shouldAcceptInvocationNamesWithEitherArticle', () => {
     assert.equal(normalizeInvocationName('  A   Morgana '), 'a morgana');
-    assert.equal(normalizeInvocationName('o monstro'), 'o monstro');
+    assert.equal(normalizeInvocationName('a ivy'), 'a ivy');
     assert.equal(normalizeInvocationName('morgana'), 'morgana');
-    for (const invalid of ['', 'o', 'monstro; del', 'o monstro 2', 'a b', 'um nome muito longo demais para ser aceito']) {
+    for (const invalid of ['', 'o', 'ivy; del', 'a ivy 2', 'a b', 'um nome muito longo demais para ser aceito']) {
         assert.equal(normalizeInvocationName(invalid), undefined, invalid);
     }
 });
@@ -63,7 +63,7 @@ test('shouldStoreInvocationNameAndUseItInRoutineSuggestions', async () => {
 });
 
 test('shouldExplainWhenThereAreNoAliasesForRoutines', () => {
-    assert.match(buildRoutineSuggestions({ programs: [] }, 'o monstro'), /Nenhum programa com apelido/);
+    assert.match(buildRoutineSuggestions({ programs: [] }, 'a ivy'), /Nenhum programa com apelido/);
 });
 
 test('shouldAddMissingInternalActionsWithoutTouchingOwnerActions', () => {

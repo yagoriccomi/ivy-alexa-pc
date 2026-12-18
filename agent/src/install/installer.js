@@ -1,6 +1,6 @@
 'use strict';
 /*
- * Assistente de instalação/desinstalação do O Monstro (roda como `node.exe o-monstro.cjs --instalar`).
+ * Assistente de instalação/desinstalação da Ivy (roda como `node.exe ivy.cjs --instalar`).
  * Roda como administrador; as tarefas criadas rodam como o usuário, sem privilégio elevado.
  */
 const childProcess = require('child_process');
@@ -20,14 +20,14 @@ const SID_SYSTEM = '*S-1-5-18';
 const SID_ADMINISTRATORS = '*S-1-5-32-544';
 const MQTT_TEST_TIMEOUT_MS = 8000;
 const MQTT_AUTH_ERROR_CODES = Object.freeze([4, 5, 134, 135]); // MQTT 3.1.1 e 5: usuário/senha ruins ou não autorizado
-const DEFAULT_PC_USER = 'pc-o-monstro';
-const DEFAULT_ALEXA_USER = 'alexa-o-monstro';
+const DEFAULT_PC_USER = 'pc-ivy';
+const DEFAULT_ALEXA_USER = 'alexa-ivy';
 const USER_SID_ARG = '--usuario-sid=';
 const UTF8_BOM = '\uFEFF';
 const UNINSTALL_SCRIPT_CONTENT = [
     '@echo off',
-    'rem Remove o agente O Monstro deste computador.',
-    '"%~dp0node.exe" "%~dp0o-monstro.cjs" --desinstalar',
+    'rem Remove o agente Ivy deste computador.',
+    '"%~dp0node.exe" "%~dp0ivy.cjs" --desinstalar',
     '',
 ].join('\r\n');
 
@@ -140,7 +140,7 @@ function getOwnerSid(directory) {
 }
 
 /**
- * Em %ProgramData% qualquer conta pode criar pastas. Se outra conta criou OMonstro antes da instalação,
+ * Em %ProgramData% qualquer conta pode criar pastas. Se outra conta criou Ivy antes da instalação,
  * ela seria dona da pasta e poderia plantar um actions.json malicioso: nesse caso a instalação para.
  */
 function assertDataDirectoryIsTrusted(userSid) {
@@ -233,7 +233,7 @@ function installProgramFiles() {
 }
 
 async function runInstall(argv) {
-    if (!isPackagedInstall()) throw new Error('O instalador só funciona a partir do pacote gerado (npm run build:pacote → "Instalar O Monstro.cmd").');
+    if (!isPackagedInstall()) throw new Error('O instalador só funciona a partir do pacote gerado (npm run build:pacote → "Instalar Ivy.cmd").');
     if (!isElevated()) {
         relaunchElevated(['--instalar', `${USER_SID_ARG}${currentUserSid()}`]);
         return;
@@ -242,7 +242,7 @@ async function runInstall(argv) {
     const prompt = createConsolePrompt();
     try {
         prompt.say('==============================================');
-        prompt.say('  O Monstro — instalação do agente');
+        prompt.say('  Ivy — instalação do agente');
         prompt.say('==============================================');
 
         let alexaSecretsFile;
@@ -282,7 +282,7 @@ async function runInstall(argv) {
         tasks.runTask(tasks.CORE_TASK);
         tasks.runTask(tasks.DESKTOP_TASK);
 
-        prompt.say('\n✔ Instalação concluída. O ícone do O Monstro deve aparecer perto do relógio.');
+        prompt.say('\n✔ Instalação concluída. O ícone da Ivy deve aparecer perto do relógio.');
         prompt.say(`\nSuas ações ficam em: ${paths.ACTIONS_FILE}`);
         prompt.say(`Logs locais em:     ${paths.LOG_DIR}`);
         prompt.say(`Para desinstalar:   ${paths.UNINSTALL_SCRIPT}`);
@@ -345,7 +345,7 @@ async function runUninstall() {
     }
     const prompt = createConsolePrompt();
     try {
-        prompt.say('O Monstro — desinstalação');
+        prompt.say('Ivy — desinstalação');
         if (!(await prompt.confirm('Remover o agente deste computador?', false))) return;
         const removeData = await prompt.confirm('Apagar também suas ações, configuração e logs?', false);
         for (const taskName of [tasks.CORE_TASK, tasks.DESKTOP_TASK]) {

@@ -1,5 +1,5 @@
 param()
-# Ajudante de entrada do O Monstro (sessao do usuario, processo persistente).
+# Ajudante de entrada da Ivy (sessao do usuario, processo persistente).
 # Le do stdin UMA linha por comando, de uma lista FECHADA de verbos, e responde "ok" ou "erro <codigo>".
 # Nenhum texto recebido e executado: os argumentos sao so inteiros ou "pasta|executavel.exe" validados por regex.
 #   ping | playpause | mute | volup <n> | voldown <n> | fullscreen | exitfullscreen | seek <+-segundos>
@@ -13,7 +13,7 @@ Add-Type -TypeDefinition @'
 using System;
 using System.Runtime.InteropServices;
 using System.Text;
-public static class OMonstroInput {
+public static class IvyInput {
     [DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
     [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint pid);
@@ -59,17 +59,17 @@ $DefaultStepSeconds = 10       # setas na Netflix, Prime Video e na maioria dos 
 function Send-Key([int]$VirtualKey, [int]$Times = 1) {
     $count = [Math]::Min([Math]::Max($Times, 0), $MaxPresses)
     for ($i = 0; $i -lt $count; $i++) {
-        [OMonstroInput]::Press([byte]$VirtualKey, $ExtendedKeys -contains $VirtualKey)
+        [IvyInput]::Press([byte]$VirtualKey, $ExtendedKeys -contains $VirtualKey)
         Start-Sleep -Milliseconds $KeyDelayMs
     }
 }
 
 function Get-ForegroundProcessName {
-    try { return (Get-Process -Id ([OMonstroInput]::ForegroundProcessId())).ProcessName.ToLowerInvariant() } catch { return '' }
+    try { return (Get-Process -Id ([IvyInput]::ForegroundProcessId())).ProcessName.ToLowerInvariant() } catch { return '' }
 }
 
 function Test-BrowserInFront { return $Browsers -contains (Get-ForegroundProcessName) }
-function Test-YouTubeInFront { return (Test-BrowserInFront) -and ([OMonstroInput]::ForegroundTitle() -match 'YouTube') }
+function Test-YouTubeInFront { return (Test-BrowserInFront) -and ([IvyInput]::ForegroundTitle() -match 'YouTube') }
 
 # ---- Menu de midia do Windows (SMTC): usado quando ha algo tocando nele ----
 $script:MediaManager = $null
@@ -167,7 +167,7 @@ function Invoke-Skip {
         Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
         $script:UiAutomationLoaded = $true
     }
-    $root = [System.Windows.Automation.AutomationElement]::FromHandle([OMonstroInput]::GetForegroundWindow())
+    $root = [System.Windows.Automation.AutomationElement]::FromHandle([IvyInput]::GetForegroundWindow())
     $isButton = New-Object System.Windows.Automation.PropertyCondition(
         [System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button)
     foreach ($button in $root.FindAll([System.Windows.Automation.TreeScope]::Descendants, $isButton)) {

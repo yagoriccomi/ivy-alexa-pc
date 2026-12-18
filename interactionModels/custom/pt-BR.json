@@ -1,7 +1,7 @@
 {
   "interactionModel": {
     "languageModel": {
-      "invocationName": "o monstro",
+      "invocationName": "a ivy",
       "intents": [
         {
           "name": "AMAZON.CancelIntent",

@@ -7,7 +7,7 @@ const VALID_SECRETS = {
     skillId: 'amzn1.ask.skill.00000000-0000-0000-0000-000000000000',
     deviceId: 'pc-teste-1234',
     hmacSecret: 'x'.repeat(43),
-    mqtt: { url: 'mqtts://exemplo.s1.eu.hivemq.cloud:8883', username: 'alexa-o-monstro', password: 'senha-de-teste' },
+    mqtt: { url: 'mqtts://exemplo.s1.eu.hivemq.cloud:8883', username: 'alexa-ivy', password: 'senha-de-teste' },
 };
 
 function assertSecretsError(code, fn) {

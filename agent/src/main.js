@@ -1,6 +1,6 @@
 'use strict';
 /*
- * node.exe o-monstro.cjs   (instalado em C:\Program Files\OMonstro, com o Node.js oficial assinado)
+ * node.exe ivy.cjs   (instalado em C:\Program Files\Ivy, com o Node.js oficial assinado)
  *   (sem argumentos) | --instalar   assistente de instalação
  *   --nucleo                        núcleo (tarefa agendada na inicialização do Windows)
  *   --desktop                       ícone na bandeja + ações de tela (tarefa agendada no logon)
@@ -268,14 +268,14 @@ async function main(argv) {
         case '--desktop':
             return runDesktop();
         case '--versao':
-            console.log(`o-monstro ${VERSION}`);
+            console.log(`ivy ${VERSION}`);
             return undefined;
         case '--desinstalar':
             return require('./install/installer').runUninstall();
         case '--instalar':
             return require('./install/installer').runInstall(argv);
         default:
-            console.error('Uso: node.exe o-monstro.cjs [--instalar | --desinstalar | --versao]');
+            console.error('Uso: node.exe ivy.cjs [--instalar | --desinstalar | --versao]');
             process.exitCode = EXIT_FAILURE;
             return undefined;
     }
