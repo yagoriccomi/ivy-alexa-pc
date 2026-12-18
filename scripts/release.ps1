@@ -64,8 +64,7 @@ Write-Step 'Versao do agente'
 $pkgPath = Join-Path $AgentDir 'package.json'
 $pkg = Get-Content -LiteralPath $pkgPath -Raw | ConvertFrom-Json
 if ($pkg.version -ne $Versao) {
-    Write-Host "AVISO: agent/package.json esta em $($pkg.version); ajustando para $Versao (commite depois)." -ForegroundColor Yellow
-    Invoke-Checked 'npm' @('version', $Versao, '--no-git-tag-version', '--allow-same-version') $AgentDir
+    Fail "agent/package.json esta em $($pkg.version). Rode 'npm version $Versao --no-git-tag-version' em agent/, commite e repita."
 }
 
 Write-Step 'Pacote do agente'

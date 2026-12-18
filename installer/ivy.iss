@@ -39,9 +39,15 @@ Filename: "{app}\node.exe"; Parameters: """{app}\ivy.cjs"" --atualizar"; Check: 
 Filename: "{app}\node.exe"; Parameters: """{app}\ivy.cjs"" --desinstalar"; RunOnceId: "IvyDesinstalar"; Flags: waituntilterminated runhidden
 
 [Code]
+// O updater passa /ATUALIZAR sem valor; {param:} so reconhece /NOME=valor.
 function IsUpdate: Boolean;
+var
+  I: Integer;
 begin
-  Result := ExpandConstant('{param:ATUALIZAR|0}') <> '0';
+  Result := False;
+  for I := 1 to ParamCount do
+    if CompareText(ParamStr(I), '/ATUALIZAR') = 0 then
+      Result := True;
 end;
 
 // Antes de copiar: para o agente em execucao (T3 implementa --parar) para nao travar node.exe/ivy.cjs.
