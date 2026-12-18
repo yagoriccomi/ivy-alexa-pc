@@ -1,7 +1,8 @@
 'use strict';
 /*
- * Assistente de instalação/desinstalação da Ivy (roda como `node.exe ivy.cjs --instalar`).
- * Roda como administrador; as tarefas criadas rodam como o usuário, sem privilégio elevado.
+ * Instalação, atualização, parada e desinstalação da Ivy (`node.exe ivy.cjs --instalar | --atualizar | --parar | --desinstalar`).
+ * O Setup copia o app para %LOCALAPPDATA%\Programs\Ivy. Só a 1ª instalação pede administrador (tarefas S4U e
+ * ACL de %ProgramData%\Ivy); atualizar e parar rodam como o usuário. As tarefas rodam sem privilégio elevado.
  */
 const childProcess = require('child_process');
 const fs = require('fs');
@@ -11,17 +12,18 @@ const { validateAgentConfig, loadAgentConfig } = require('../config/agentConfig'
 const { PACKAGED_FILES, POWERSHELL_ASSETS, TRAY_ICON_FOLDER, TRAY_ICON_FILES, currentAppFile, isPackagedInstall, packageDirectory, readAsset } = require('../assets');
 const { INTERNAL_ACTION_IDS } = require('../internal/internalActionIds');
 const { createConsolePrompt } = require('./consolePrompt');
-const { normalizeBrokerUrl, isValidSkillId, generateIdentity, buildConfigFiles } = require('./secretsFactory');
+const { generateIdentity, buildAgentConfig } = require('./secretsFactory');
+const { planMigration } = require('./migration');
+const packageConfig = require('../config/packageConfig');
+const { protocol } = require('../shared');
 const tasks = require('./windowsTasks');
 
 const SYSTEM32 = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32');
 const POWERSHELL_EXE = path.join(SYSTEM32, 'WindowsPowerShell', 'v1.0', 'powershell.exe');
 const SID_SYSTEM = '*S-1-5-18';
 const SID_ADMINISTRATORS = '*S-1-5-32-544';
-const MQTT_TEST_TIMEOUT_MS = 8000;
-const MQTT_AUTH_ERROR_CODES = Object.freeze([4, 5, 134, 135]); // MQTT 3.1.1 e 5: usuário/senha ruins ou não autorizado
-const DEFAULT_PC_USER = 'pc-ivy';
-const DEFAULT_ALEXA_USER = 'alexa-ivy';
+const MQTT_TIMEOUT_MS = 10000;
+const LEGACY_TASK_FOLDER = 'O Monstro';
 const USER_SID_ARG = '--usuario-sid=';
 const UTF8_BOM = '\uFEFF';
 const UNINSTALL_SCRIPT_CONTENT = [
@@ -68,70 +70,21 @@ function userSidFromArgs(argv) {
     return arg ? arg.slice(USER_SID_ARG.length) : currentUserSid();
 }
 
-async function testMqttLogin(url, username, password) {
+/** Publica o pedido de pareamento (retido) com uma conexão curta ao broker comum. @returns {Promise<string>} código */
+async function publishPairingCode(config) {
     const mqtt = require('mqtt');
+    const client = await mqtt.connectAsync(config.mqtt.url, {
+        username: config.mqtt.username, password: config.mqtt.password, reconnectPeriod: 0,
+        connectTimeout: MQTT_TIMEOUT_MS, rejectUnauthorized: true, clientId: `${config.deviceId}-instalador`,
+    });
     try {
-        const client = await mqtt.connectAsync(url, {
-            username,
-            password,
-            reconnectPeriod: 0,
-            connectTimeout: MQTT_TEST_TIMEOUT_MS,
-            rejectUnauthorized: true,
-            clientId: `teste-instalador-${process.pid}`,
-        });
+        const code = protocol.generatePairingCode();
+        const { topic, message } = protocol.createPairingRequest({ code, deviceId: config.deviceId, pcKey: config.pcKey }, packageConfig.skillPublicKey());
+        await client.publishAsync(topic, protocol.serialize(message), { qos: 1, retain: true });
+        return code;
+    } finally {
         await client.endAsync();
-        return { ok: true };
-    } catch (error) {
-        const notAuthorized = MQTT_AUTH_ERROR_CODES.includes(error.code) || /not authorized|bad user ?name or password/i.test(String(error.message));
-        return { ok: false, reason: notAuthorized ? 'credenciais recusadas' : 'servidor inacessível' };
     }
-}
-
-const CHANGE_BROKER = Symbol('trocar endereço do cluster');
-
-/** @returns {Promise<{ username: string, password: string } | typeof CHANGE_BROKER>} */
-async function askCredentials(prompt, brokerUrl, label, defaultUser) {
-    for (;;) {
-        const username = await prompt.ask(`  Usuário da credencial ${label}`, { defaultValue: defaultUser });
-        const password = await prompt.askUntilValid(`  Senha da credencial ${label} (não aparece ao digitar)`, Boolean, 'A senha não pode ficar vazia.', { hidden: true });
-        prompt.say('  Testando a conexão…');
-        const result = await testMqttLogin(brokerUrl, username, password);
-        if (result.ok) {
-            prompt.say('  ✔ Conectou.');
-            return { username, password };
-        }
-        if (result.reason === 'servidor inacessível') {
-            // Servidor não respondeu: o problema é o endereço (ou a internet), não o usuário/senha.
-            prompt.say('  ✖ O servidor não respondeu. Confira o endereço do cluster e a internet.');
-            if (await prompt.confirm('  Corrigir o endereço do cluster?')) return CHANGE_BROKER;
-        } else {
-            prompt.say(`  ✖ Usuário ou senha recusados pelo HiveMQ. Confira a credencial ${label} em Access Management.`);
-        }
-        if (!(await prompt.confirm('  Tentar de novo?'))) throw new Error('instalação cancelada pelo usuário');
-    }
-}
-
-async function askBrokerUrl(prompt) {
-    prompt.say('\n1/3 · Servidor de mensagens (HiveMQ Cloud → Overview → TLS MQTT URL)');
-    const brokerInput = await prompt.askUntilValid('  Endereço do cluster', (value) => Boolean(normalizeBrokerUrl(value)),
-        'Isso não parece um endereço de servidor. Exemplo: abc123.s1.eu.hivemq.cloud:8883');
-    return normalizeBrokerUrl(brokerInput);
-}
-
-async function askAnswers(prompt) {
-    let brokerUrl;
-    let pc;
-    let alexa;
-    do {
-        brokerUrl = await askBrokerUrl(prompt);
-        prompt.say('\n2/3 · Credenciais criadas em HiveMQ Cloud → Access Management');
-        pc = await askCredentials(prompt, brokerUrl, 'do PC', DEFAULT_PC_USER);
-        alexa = pc === CHANGE_BROKER ? CHANGE_BROKER : await askCredentials(prompt, brokerUrl, 'da Alexa', DEFAULT_ALEXA_USER);
-    } while (pc === CHANGE_BROKER || alexa === CHANGE_BROKER);
-
-    prompt.say('\n3/3 · Skill ID (developer.amazon.com → sua skill → "Copy Skill ID")');
-    const skillId = await prompt.askUntilValid('  Skill ID', isValidSkillId, 'Formato esperado: amzn1.ask.skill.xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx');
-    return { brokerUrl, pcUser: pc.username, pcPassword: pc.password, alexaUser: alexa.username, alexaPassword: alexa.password, skillId };
 }
 
 function getOwnerSid(directory) {
@@ -232,8 +185,43 @@ function installProgramFiles() {
     fs.writeFileSync(paths.UNINSTALL_SCRIPT, UNINSTALL_SCRIPT_CONTENT);
 }
 
+/** Migra a instalação "O Monstro": remove tarefas e a pasta antiga do Program Files, copia os arquivos privados. */
+function migrateLegacyInstall(prompt) {
+    const plan = planMigration({ fs, old: paths.LEGACY, newUserDataDir: paths.USER_DATA_DIR, taskExists: tasks.taskExists });
+    if (!plan.found) return;
+    prompt.say('\nEncontrei a instalação antiga (O Monstro). Migrando…');
+    for (const taskName of plan.tasks) {
+        tasks.stopTask(taskName);
+        tasks.deleteTask(taskName);
+    }
+    deleteTaskFolder(LEGACY_TASK_FOLDER);
+    stopProcessesOf(path.join(paths.LEGACY.installDir, 'node.exe'));
+    for (const directory of plan.removeDirs) fs.rmSync(directory, { recursive: true, force: true });
+    fs.mkdirSync(paths.USER_DATA_DIR, { recursive: true });
+    for (const [from, to] of plan.copies) fs.copyFileSync(from, to);
+    prompt.say('  ✔ Lista de programas, preferências e PIN trazidos. É preciso parear de novo com a Alexa.');
+}
+
+function startTasks() {
+    tasks.runTask(tasks.CORE_TASK);
+    tasks.runTask(tasks.DESKTOP_TASK);
+}
+
+function registerAndStartTasks(userSid) {
+    const program = { userSid, nodePath: paths.INSTALLED_NODE, appPath: paths.INSTALLED_APP };
+    tasks.registerTask(tasks.CORE_TASK, tasks.coreTaskXml(program));
+    tasks.registerTask(tasks.DESKTOP_TASK, tasks.desktopTaskXml(program));
+    startTasks();
+}
+
+function refreshDataFiles() {
+    if (!fs.existsSync(paths.ACTIONS_FILE)) fs.writeFileSync(paths.ACTIONS_FILE, readAsset('actions.example.json'));
+    else addMissingInternalActions(paths.ACTIONS_FILE);
+}
+
+/** 1ª instalação (admin): identidade nova, tarefas S4U, pedido de pareamento e código na tela. */
 async function runInstall(argv) {
-    if (!isPackagedInstall()) throw new Error('O instalador só funciona a partir do pacote gerado (npm run build:pacote → "Instalar Ivy.cmd").');
+    if (!isPackagedInstall()) throw new Error('O instalador só funciona a partir do pacote gerado (npm run build:pacote).');
     if (!isElevated()) {
         relaunchElevated(['--instalar', `${USER_SID_ARG}${currentUserSid()}`]);
         return;
@@ -242,56 +230,41 @@ async function runInstall(argv) {
     const prompt = createConsolePrompt();
     try {
         prompt.say('==============================================');
-        prompt.say('  Ivy — instalação do agente');
+        prompt.say('  Ivy — instalação');
         prompt.say('==============================================');
+        prompt.say('\nParando a Ivy, se estiver rodando…');
+        stopAgent();
+        migrateLegacyInstall(prompt);
 
-        let alexaSecretsFile;
-        prompt.say('\nParando o agente, se estiver rodando…');
-        tasks.stopTask(tasks.CORE_TASK);
-        tasks.stopTask(tasks.DESKTOP_TASK);
-        stopRunningAgentProcesses();
-
-        // Permissões antes de ler a configuração: se estiverem quebradas, o config.json existente ficaria
-        // ilegível e a pergunta "manter configuração" nem apareceria.
+        // Permissões antes de ler a configuração: com ACL quebrada o config.json existente ficaria ilegível.
         assertDataDirectoryIsTrusted(userSid);
         fs.mkdirSync(paths.LOG_DIR, { recursive: true });
         restrictDataDirectory(userSid);
 
+        // Reinstalação mantém deviceId/pcKey (e o pareamento); o broker vem sempre do pacote.
         const existing = readExistingConfig();
-        const keepExisting = existing && await prompt.confirm('\nJá existe uma instalação. Manter a configuração atual (recomendado)?');
+        const config = validateAgentConfig(existing
+            ? { ...existing, mqtt: packageConfig.brokerConfig() }
+            : buildAgentConfig(generateIdentity(), packageConfig.brokerConfig()));
+        writeJson(paths.CONFIG_FILE, config);
+        refreshDataFiles();
 
-        if (!keepExisting) {
-            const answers = await askAnswers(prompt);
-            const { agentConfig, alexaSecrets } = buildConfigFiles(generateIdentity(), answers);
-            validateAgentConfig(agentConfig);
-            writeJson(paths.CONFIG_FILE, agentConfig);
-            fs.mkdirSync(paths.ALEXA_EXPORT_DIR, { recursive: true });
-            alexaSecretsFile = path.join(paths.ALEXA_EXPORT_DIR, 'secrets.json');
-            writeJson(alexaSecretsFile, alexaSecrets);
-        }
-        if (!fs.existsSync(paths.ACTIONS_FILE)) fs.writeFileSync(paths.ACTIONS_FILE, readAsset('actions.example.json'));
-        else addMissingInternalActions(paths.ACTIONS_FILE);
-
-        prompt.say('\nCopiando o programa para Arquivos de Programas…');
+        prompt.say('Copiando o programa…');
         installProgramFiles();
-
         prompt.say('Registrando a inicialização automática…');
-        const program = { userSid, nodePath: paths.INSTALLED_NODE, appPath: paths.INSTALLED_APP };
-        tasks.registerTask(tasks.CORE_TASK, tasks.coreTaskXml(program));
-        tasks.registerTask(tasks.DESKTOP_TASK, tasks.desktopTaskXml(program));
-        tasks.runTask(tasks.CORE_TASK);
-        tasks.runTask(tasks.DESKTOP_TASK);
+        registerAndStartTasks(userSid);
 
-        prompt.say('\n✔ Instalação concluída. O ícone da Ivy deve aparecer perto do relógio.');
-        prompt.say(`\nSuas ações ficam em: ${paths.ACTIONS_FILE}`);
-        prompt.say(`Logs locais em:     ${paths.LOG_DIR}`);
-        prompt.say(`Para desinstalar:   ${paths.UNINSTALL_SCRIPT}`);
-        if (alexaSecretsFile) {
-            prompt.say('\nPRÓXIMO PASSO (na publicação da skill):');
-            prompt.say(`  Envie ${alexaSecretsFile}`);
-            prompt.say('  para o S3 da skill (console da Alexa → Code → Media storage) com o nome config/secrets.json');
-            prompt.say('  e depois APAGUE a cópia local. Ela contém a senha da credencial da Alexa.');
+        if (!existing) {
+            prompt.say('Gerando o código de pareamento…');
+            const code = await publishPairingCode(config);
+            prompt.say('\n==============================================');
+            prompt.say(`  Código de pareamento: ${code}`);
+            prompt.say('==============================================');
+            prompt.say('Abra a skill da Ivy na Alexa e fale este código (vale 15 minutos).');
+            prompt.say('Depois confirme o número na janela que aparece no PC.');
+            prompt.say('Código vencido: ícone da Ivy → "Mostrar código de pareamento".');
         }
+        prompt.say('\n✔ Instalação concluída. O ícone da Ivy fica perto do relógio.');
         await prompt.ask('\nPressione Enter para fechar');
     } finally {
         prompt.close();
@@ -299,12 +272,37 @@ async function runInstall(argv) {
 }
 
 /**
+ * Atualização silenciosa (sem admin): o Setup já copiou os arquivos; reaplica scripts e ações novas e religa.
+ * Não troca deviceId/pcKey/pareamento. Sem config (nunca instalado), cai na instalação.
+ */
+async function runUpdate(argv) {
+    const config = readExistingConfig();
+    if (!config) return runInstall(argv);
+    stopAgent();
+    refreshDataFiles();
+    installProgramFiles();
+    startTasks(); // se o /Run for negado, a repetição de 5 min da tarefa do núcleo religa sozinha
+    return undefined;
+}
+
+/** `--parar`: o Setup chama antes de copiar os arquivos (node.exe em uso trava a cópia). */
+function runStop() {
+    stopAgent();
+}
+
+function stopAgent() {
+    tasks.stopTask(tasks.CORE_TASK);
+    tasks.stopTask(tasks.DESKTOP_TASK);
+    stopProcessesOf(paths.INSTALLED_NODE);
+}
+
+/**
  * Parar a tarefa agendada não encerra a sessão do desktop (aberta via conhost no logon): sem isto o node.exe
  * instalado continua em uso e a cópia falha com EBUSY. Encerra só processos do node.exe DESTA instalação.
  */
-function stopRunningAgentProcesses() {
+function stopProcessesOf(nodeExe) {
     const command = [
-        `$installed = ${quotePowerShell(paths.INSTALLED_NODE)}`,
+        `$installed = ${quotePowerShell(nodeExe)}`,
         'Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -eq $installed } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }',
         '$deadline = (Get-Date).AddSeconds(10)',
         'while ((Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -eq $installed }) -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 300 }',
@@ -316,8 +314,8 @@ function stopRunningAgentProcesses() {
     }
 }
 
-function deleteTaskFolder() {
-    const command = `$s = New-Object -ComObject Schedule.Service; $s.Connect(); $s.GetFolder('\\').DeleteFolder(${quotePowerShell(tasks.TASK_FOLDER)}, 0)`;
+function deleteTaskFolder(folder = tasks.TASK_FOLDER) {
+    const command = `$s = New-Object -ComObject Schedule.Service; $s.Connect(); $s.GetFolder('\\').DeleteFolder(${quotePowerShell(folder)}, 0)`;
     try {
         childProcess.execFileSync(POWERSHELL_EXE, ['-NoProfile', '-NonInteractive', '-Command', command], { stdio: 'ignore', windowsHide: true });
     } catch (error) {
@@ -352,9 +350,12 @@ async function runUninstall() {
             tasks.stopTask(taskName);
             tasks.deleteTask(taskName);
         }
-        stopRunningAgentProcesses();
+        stopProcessesOf(paths.INSTALLED_NODE);
         deleteTaskFolder();
-        if (removeData) fs.rmSync(paths.DATA_DIR, { recursive: true, force: true });
+        if (removeData) {
+            fs.rmSync(paths.DATA_DIR, { recursive: true, force: true });
+            fs.rmSync(paths.USER_DATA_DIR, { recursive: true, force: true });
+        }
         removeInstallDirectory();
         prompt.say('✔ Agente removido.');
         await prompt.ask('Pressione Enter para fechar');
@@ -363,4 +364,4 @@ async function runUninstall() {
     }
 }
 
-module.exports = { runInstall, runUninstall, dataDirectoryAclCommands, mergeInternalActions };
+module.exports = { runInstall, runUpdate, runStop, runUninstall, dataDirectoryAclCommands, mergeInternalActions };

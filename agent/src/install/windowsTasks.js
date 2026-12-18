@@ -136,5 +136,6 @@ module.exports = {
     registerTask,
     runTask: (taskName) => runSchtasks(['/Run', '/TN', taskName], { ignoreFailure: true }),
     stopTask: (taskName) => runSchtasks(['/End', '/TN', taskName], { ignoreFailure: true }),
+    taskExists: (taskName) => runSchtasks(['/Query', '/TN', taskName], { ignoreFailure: true }),
     deleteTask: (taskName) => runSchtasks(['/Delete', '/TN', taskName, '/F'], { ignoreFailure: true }),
 };
