@@ -25,4 +25,11 @@ desktop.ini
 .vscode/
 .idea/
 .ask/
+<<<<<<< HEAD
 .tmp-T1/
+=======
+
+# Release
+installer/Output/
+.tmp-*/
+>>>>>>> feat/T5-release
