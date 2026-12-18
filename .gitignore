@@ -25,3 +25,7 @@ desktop.ini
 .vscode/
 .idea/
 .ask/
+
+# Release
+installer/Output/
+.tmp-*/
