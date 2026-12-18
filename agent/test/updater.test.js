@@ -138,3 +138,11 @@ test('verifyManifest', () => {
     assert.equal(verifyManifest(Buffer.from('{"a":2}'), sign(bytes), publicKeyPem), false);
     assert.equal(verifyManifest(bytes, 'lixo', publicKeyPem), false);
 });
+
+test('motivo da falha nao vaza caminho do usuario', async () => {
+    const sc = scenario();
+    const { updater } = setup(sc, { downloadFile: async () => { throw new Error(String.raw`EPERM C:\Users\fulano\AppData\x.exe`); } });
+    const result = await updater.checkAndUpdate();
+    assert.equal(result.status, 'failed');
+    assert.ok(!result.reason.includes('fulano'), result.reason);
+});

@@ -105,7 +105,7 @@ function createUpdater({
             workDir = null;
             return { status: 'updated', version };
         } catch (err) {
-            const reason = String((err && err.message) || err).replace(/[A-Za-z]:\[^\s]*/g, '<caminho>').slice(0, 120);
+            const reason = String((err && err.message) || err).replace(/[A-Za-z]:\\[^\s]*/g, '<caminho>').slice(0, 120);
             try { logger.warn(`atualizacao falhou: ${reason}`); } catch { /* log nunca derruba */ }
             return { status: 'failed', reason };
         } finally {
