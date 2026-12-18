@@ -1,10 +1,13 @@
 ﻿param(
     [Parameter(Mandatory = $true)][string]$StatusFile,
+    [Parameter(Mandatory = $true)][string]$LogFile,
     [Parameter(Mandatory = $true)][int]$ParentPid
 )
 # Icone da bandeja da Ivy.
 # So LE o arquivo de status escrito pela sessao de desktop e ESCREVE comandos fixos no stdout
-# (pause | resume | openlog | shutdown | quit | programs_refresh | programs_edit | routines | deploy | rename <nome>).
+# (pause | resume | openlog | shutdown | quit | programs_refresh | programs_edit | routines | deploy | rename <nome>
+#  | claude_toggle | pairing_code | pair_yes <id> | pair_no <id>).
+# "Copiar log" le so o arquivo -LogFile (fixo, ja mascarado) e poe as ultimas linhas na area de transferencia.
 # Nenhum texto externo e executado aqui; o nome digitado em "Trocar nome" e validado pelo agente.
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
@@ -27,10 +30,13 @@ $AppName = 'Ivy'
 $PollIntervalMs = 1000
 $OfflineNoticeAfterSeconds = 60
 $BalloonTimeoutMs = 5000
+$CopyLogLines = 200
 
 $script:IconCache = @{}
 $script:State = 'core_down'
 $script:LastNoticeId = 0
+$script:LastPromptId = 0
+$script:Menu = @{ repo = $false; claudeEnabled = $false }
 $script:OfflineSince = $null
 $script:OfflineNoticeShown = $false
 
@@ -107,6 +113,8 @@ $headerItem.Enabled = $false
 [void]$menu.Items.Add((New-Object System.Windows.Forms.ToolStripSeparator))
 $pauseItem = $menu.Items.Add('Pausar ações')
 $logItem = $menu.Items.Add('Abrir log')
+$copyLogItem = $menu.Items.Add('Copiar log')
+$pairingCodeItem = $menu.Items.Add('Mostrar código de pareamento')
 [void]$menu.Items.Add((New-Object System.Windows.Forms.ToolStripSeparator))
 $programsMenu = New-Object System.Windows.Forms.ToolStripMenuItem 'Programas'
 $refreshItem = $programsMenu.DropDownItems.Add('Atualizar lista de programas')
@@ -114,6 +122,7 @@ $editItem = $programsMenu.DropDownItems.Add('Editar lista de programas')
 $routinesItem = $programsMenu.DropDownItems.Add('Gerar rotinas sugeridas do app Alexa')
 [void]$menu.Items.Add($programsMenu)
 $claudeMenu = New-Object System.Windows.Forms.ToolStripMenuItem 'Claude Code'
+$claudeToggleItem = $claudeMenu.DropDownItems.Add('Ligar Claude Code')
 $claudeAnswerItem = $claudeMenu.DropDownItems.Add('Abrir última resposta do Claude')
 $claudeImportItem = $claudeMenu.DropDownItems.Add('Importar pastas do Claude Code')
 $claudeFoldersEditItem = $claudeMenu.DropDownItems.Add('Editar lista de pastas')
@@ -135,6 +144,17 @@ $pauseItem.add_Click({
     if ($script:State -eq 'paused') { Send-Command 'resume' } else { Send-Command 'pause' }
 })
 $logItem.add_Click({ Send-Command 'openlog' })
+$copyLogItem.add_Click({
+    try {
+        $lines = Get-Content -LiteralPath $LogFile -Tail $CopyLogLines -Encoding UTF8
+        Set-Clipboard -Value ($lines -join "`r`n")
+        Show-Notice "Últimas $CopyLogLines linhas do log copiadas. Cole na conversa com quem está ajudando."
+    } catch {
+        Show-Notice 'Ainda não há log para copiar.'
+    }
+})
+$pairingCodeItem.add_Click({ Send-Command 'pairing_code' })
+$claudeToggleItem.add_Click({ Send-Command 'claude_toggle' })
 $refreshItem.add_Click({ Send-Command 'programs_refresh' })
 $editItem.add_Click({ Send-Command 'programs_edit' })
 $routinesItem.add_Click({ Send-Command 'routines' })
@@ -185,6 +205,16 @@ $quitItem.add_Click({
     [System.Windows.Forms.Application]::Exit()
 })
 
+function Show-PairingPrompt($Prompt) {
+    $id = [int]$Prompt.id
+    $number = [string]$Prompt.number
+    if ($number -notmatch '^\d{2}$') { return }
+    $answer = [System.Windows.Forms.MessageBox]::Show($topOwner,
+        "Parear com esta Alexa?`n`nNúmero $number`n`nConfira se a Alexa falou o mesmo número.",
+        $AppName, [System.Windows.Forms.MessageBoxButtons]::YesNo, [System.Windows.Forms.MessageBoxIcon]::Question)
+    if ($answer -eq [System.Windows.Forms.DialogResult]::Yes) { Send-Command "pair_yes $id" } else { Send-Command "pair_no $id" }
+}
+
 function Update-View {
     $label = $Labels[$script:State]
     $notifyIcon.Icon = Get-StateIcon $script:State
@@ -192,6 +222,9 @@ function Update-View {
     $headerItem.Text = "${AppName}: $label"
     $pauseItem.Text = $(if ($script:State -eq 'paused') { 'Retomar ações' } else { 'Pausar ações' })
     $pauseItem.Enabled = $script:State -ne 'core_down'
+    $updateItem.Visible = [bool]$script:Menu.repo
+    $deployItem.Visible = [bool]$script:Menu.repo
+    $claudeToggleItem.Text = $(if ($script:Menu.claudeEnabled) { 'Desligar Claude Code' } else { 'Ligar Claude Code' })
 }
 
 function Read-Status {
@@ -204,6 +237,11 @@ function Read-Status {
     if ($null -ne $status.notice -and [int]$status.notice.id -gt $script:LastNoticeId) {
         $script:LastNoticeId = [int]$status.notice.id
         Show-Notice ([string]$status.notice.text)
+    }
+    if ($null -ne $status.menu) { $script:Menu = @{ repo = [bool]$status.menu.repo; claudeEnabled = [bool]$status.menu.claudeEnabled } }
+    if ($null -ne $status.prompt -and [int]$status.prompt.id -gt $script:LastPromptId) {
+        $script:LastPromptId = [int]$status.prompt.id
+        Show-PairingPrompt $status.prompt
     }
 }
 

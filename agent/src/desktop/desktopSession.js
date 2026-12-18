@@ -23,12 +23,25 @@ const Notice = Object.freeze({
     CORE_STOPPED: 'O núcleo do agente parou. Os comandos da Alexa não serão executados.',
 });
 
+// Sem resposta do dono em 2 min, o pedido de pareamento conta como Não.
+const PAIRING_PROMPT_TIMEOUT_MS = 2 * 60 * 1000;
+
+/**
+ * Arquivo lido pelo tray.ps1 a cada segundo: estado, último balão, itens condicionais do menu e a pergunta de
+ * pareamento pendente. A resposta volta pelo stdout do ícone ("pair_yes <id>" / "pair_no <id>").
+ */
 function createStatusFileWriter(filePath, clock = Date.now) {
     let lastNotice;
     let noticeCounter = 0;
+    let lastState;
+    let menu;
+    let prompt;
+    let promptCounter = 0;
+    let settlePrompt;
     return {
         write(state) {
-            const content = { state, updatedAt: clock(), notice: lastNotice };
+            lastState = state;
+            const content = { state, updatedAt: clock(), notice: lastNotice, menu, prompt };
             try {
                 fs.writeFileSync(filePath, JSON.stringify(content));
             } catch (error) {
@@ -38,7 +51,34 @@ function createStatusFileWriter(filePath, clock = Date.now) {
         notify(text, state) {
             noticeCounter += 1;
             lastNotice = { id: noticeCounter, text };
-            this.write(state);
+            this.write(state === undefined ? lastState : state);
+        },
+        setMenu(flags) {
+            menu = { repo: flags.repo === true, claudeEnabled: flags.claudeEnabled === true };
+            this.write(lastState);
+        },
+        /** @returns {Promise<boolean>} true só com "Sim" para ESTE pedido */
+        askPairing(number, timeoutMs = PAIRING_PROMPT_TIMEOUT_MS) {
+            if (settlePrompt) settlePrompt(false);
+            promptCounter += 1;
+            prompt = { id: promptCounter, number: String(number) };
+            const id = promptCounter;
+            this.write(lastState);
+            return new Promise((resolve) => {
+                const timer = setTimeout(() => settle(false), timeoutMs);
+                const settle = (accepted) => {
+                    clearTimeout(timer);
+                    if (prompt && prompt.id === id) prompt = undefined;
+                    settlePrompt = undefined;
+                    resolve(accepted);
+                };
+                settlePrompt = (accepted, answeredId = id) => {
+                    if (answeredId === id) settle(accepted);
+                };
+            });
+        },
+        answerPairing(idText, accepted) {
+            if (settlePrompt) settlePrompt(accepted === true, Number(idText));
         },
     };
 }

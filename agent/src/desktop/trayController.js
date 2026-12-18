@@ -28,6 +28,10 @@ const TrayCommand = Object.freeze({
     CLAUDE_FOLDERS_EDIT: 'claude_folders_edit',
     CLAUDE_ANSWER: 'claude_answer',
     CLAUDE_LOCK: 'claude_lock',
+    CLAUDE_TOGGLE: 'claude_toggle',
+    PAIRING_CODE: 'pairing_code',
+    PAIR_YES: 'pair_yes',
+    PAIR_NO: 'pair_no',
 });
 const MAX_ARGUMENT_LENGTH = 260; // caminho de pasta (Escolher pasta do Claude Code)
 
@@ -43,7 +47,7 @@ const MAX_ARGUMENT_LENGTH = 260; // caminho de pasta (Escolher pasta do Claude C
 function startTray({ trayScript, statusFile, logFile, session, onExit, logger, menuActions = {}, spawn = childProcess.spawn, execFile = childProcess.execFile }) {
     const tray = spawn(POWERSHELL_EXE, [
         '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden',
-        '-File', trayScript, '-StatusFile', statusFile, '-ParentPid', String(process.pid),
+        '-File', trayScript, '-StatusFile', statusFile, '-LogFile', logFile, '-ParentPid', String(process.pid),
     ], { shell: false, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
 
     const handlers = {
@@ -72,4 +76,12 @@ function startTray({ trayScript, statusFile, logFile, session, onExit, logger, m
     return tray;
 }
 
-module.exports = { TrayCommand, startTray, POWERSHELL_EXE, NOTEPAD_EXE };
+/**
+ * Itens condicionais do menu, gravados no arquivo de status: "Atualizar"/"Publicar skill" só com o repositório
+ * (scripts/deploy.ps1) presente; o texto do item do Claude Code segue o config.
+ */
+function menuFlags({ deployScript, claudeEnabled, fs = require('fs') }) {
+    return { repo: fs.existsSync(deployScript), claudeEnabled: claudeEnabled === true };
+}
+
+module.exports = { TrayCommand, startTray, menuFlags, POWERSHELL_EXE, NOTEPAD_EXE };

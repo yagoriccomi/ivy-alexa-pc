@@ -292,3 +292,19 @@ test('shouldFetchNewPairingCodeFromCoreAndShowNotices', async () => {
     session.stop();
     await bridge.close();
 });
+
+test('shouldWritePairingPromptAndMenuToStatusFileAndResolveAnswer', async () => {
+    const statusFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ivy-status-')), 'status.json');
+    const writer = createStatusFileWriter(statusFile);
+    writer.setMenu({ repo: false, claudeEnabled: true });
+    const answer = writer.askPairing('42');
+    const status = JSON.parse(fs.readFileSync(statusFile, 'utf8'));
+    assert.deepEqual(status.menu, { repo: false, claudeEnabled: true });
+    assert.equal(status.prompt.number, '42');
+    writer.answerPairing(String(status.prompt.id), true);
+    assert.equal(await answer, true);
+    const second = writer.askPairing('07');
+    writer.answerPairing('999', true); // id errado não responde
+    writer.answerPairing(String(JSON.parse(fs.readFileSync(statusFile, 'utf8')).prompt.id), false);
+    assert.equal(await second, false);
+});
