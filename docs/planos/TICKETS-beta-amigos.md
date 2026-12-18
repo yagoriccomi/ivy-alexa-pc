@@ -60,7 +60,7 @@ Status: claimed · Nível: medio · Blocked by: T0
 - Pronto: teste do gerador/assinador de manifesto; Setup gerado localmente.
 
 ## T6 — Documentação
-Status: ready-for-agent · Nível: medio · Blocked by: T0
+Status: claimed · Nível: medio · Blocked by: T0
 - README para amigos: o que é, convite do beta, baixar e instalar (aviso "Fornecedor desconhecido" e antivírus), parear, frases, Rotina para outro nome, Claude Code opcional, "Copiar log" para pedir ajuda, desinstalar.
 - `PRIVACY.md` (contato yago.riccomi.s@gmail.com), `docs/DEPLOY.md` (fluxo novo do dono), `CLAUDE.md` (regras novas: v3, cadastro de PCs, pastas, atualização), descrição do GitHub proposta.
 - Pronto: leitura; nenhum caminho ou frase contradiz o código.
