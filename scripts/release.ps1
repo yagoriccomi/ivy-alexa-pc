@@ -88,8 +88,7 @@ Write-Step 'Assinando o manifesto'
 Invoke-Checked 'node' @((Join-Path $RepoDir 'scripts\release\assinar-manifesto.js'), $setupPath, $Versao, $ReleaseDir)
 
 $notes = Join-Path $ReleaseDir 'notas.md'
-$template = [IO.File]::ReadAllText((Join-Path $RepoDir 'scriptselease
-otas-da-release.md'), [Text.Encoding]::UTF8)
+$template = [IO.File]::ReadAllText((Join-Path $RepoDir 'scripts\release\notas-da-release.md'), [Text.Encoding]::UTF8)
 [IO.File]::WriteAllText($notes, $template.Replace('{versao}', $Versao).Replace('{setup}', $SetupName), (New-Object Text.UTF8Encoding $false))
 
 if ($SemPublicar) {
