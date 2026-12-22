@@ -29,7 +29,7 @@ scripts/deploy.ps1
  └─ 3. agente: npm run build:pacote → abre o instalador (pede administrador)
 ```
 
-Pelo menu da bandeja (só aparece com o repositório local, ou seja, no PC do dono): **"Atualizar a Ivy…"** (`-SoAgente`: gera o pacote e abre o instalador, que mantém a configuração) e **"Publicar skill na Alexa…"** (`-SoSkill`).
+Pelo menu da bandeja (só aparece no PC do dono, com `"pastaRepositorio": "S:\\caminho\\do\\repo"` em `%LOCALAPPDATA%\Ivy\preferencias.json`): **"Atualizar a Ivy…"** (`-SoAgente`: gera o pacote e abre o instalador, que mantém a configuração) e **"Publicar skill na Alexa…"** (`-SoSkill`).
 
 ## 2. Pré-requisitos (uma vez só, feitos pelo dono)
 

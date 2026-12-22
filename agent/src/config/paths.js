@@ -1,5 +1,6 @@
 'use strict';
 /* Caminhos fixos do agente. IVY_DATA_DIR só existe para testes e desenvolvimento. */
+const fs = require('fs');
 const path = require('path');
 
 const APP_FOLDER = 'Ivy';
@@ -18,8 +19,17 @@ const LEGACY = Object.freeze({
     tasks: Object.freeze(['\\O Monstro\\Nucleo', '\\O Monstro\\Area de trabalho']),
 });
 
-// Repositório de onde o pacote foi gerado (o build grava o caminho): o deploy roda o script de lá.
-const REPO_DIR = process.env.IVY_REPO_DIR || path.resolve(__dirname, '..', '..', '..');
+// Repositório local (só o dono): campo "pastaRepositorio" das preferências privadas. Fora dele, o pacote
+// instalado não acha scripts/deploy.ps1 e os menus "Atualizar"/"Publicar skill" somem.
+function repoDirFromPreferences() {
+    try {
+        const folder = JSON.parse(fs.readFileSync(path.join(USER_DATA_DIR, 'preferencias.json'), 'utf8')).pastaRepositorio;
+        return typeof folder === 'string' && path.isAbsolute(folder) ? folder : null;
+    } catch {
+        return null;
+    }
+}
+const REPO_DIR = process.env.IVY_REPO_DIR || repoDirFromPreferences() || path.resolve(__dirname, '..', '..', '..');
 
 module.exports = Object.freeze({
     REPO_DIR,

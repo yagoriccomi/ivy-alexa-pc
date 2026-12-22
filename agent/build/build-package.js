@@ -63,9 +63,7 @@ async function main() {
         format: 'cjs',
         outfile: path.join(APP_DIR, 'ivy.cjs'),
         external: ['bufferutil', 'utf-8-validate'],
-        // O agente instalado precisa saber onde está o repositório para "Publicar atualização".
         define: {
-            'process.env.IVY_REPO_DIR': JSON.stringify(path.resolve(AGENT_DIR, '..')),
             'process.env.IVY_EMBEDDED_BROKER': JSON.stringify(JSON.stringify(broker)),
             'process.env.IVY_EMBEDDED_SKILL_PUBLIC_KEY': JSON.stringify(skillPublicKey),
             'process.env.IVY_EMBEDDED_RELEASE_PUBLIC_KEY': JSON.stringify(fs.readFileSync(DEV_RELEASE_KEY_FILE, 'utf8')),
