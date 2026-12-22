@@ -1,9 +1,9 @@
 'use strict';
 /*
- * Gera a pasta de instalação agent/dist/O Monstro/:
- *   Instalar O Monstro.cmd      dois cliques para instalar
+ * Gera a pasta de instalação agent/dist/Ivy/:
+ *   Instalar Ivy.cmd      dois cliques para instalar
  *   app/node.exe                Node.js OFICIAL, sem nenhuma alteração (assinatura da OpenJS Foundation)
- *   app/o-monstro.cjs           agente empacotado pelo esbuild (inclui protocolo e catálogo da skill)
+ *   app/ivy.cjs           agente empacotado pelo esbuild (inclui protocolo e catálogo da skill)
  *   app/tray.ps1, app/actions.example.json
  *
  * Por que não um .exe único: injetar o código no node.exe invalida a assinatura digital e antivírus
@@ -13,11 +13,13 @@ const childProcess = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const esbuild = require('esbuild');
+const { loadBrokerConfig, loadSkillPublicKey } = require('../src/install/secretsFactory');
+const { DEV_BROKER_FILE, DEV_SKILL_KEY_FILE, DEV_RELEASE_KEY_FILE } = require('../src/config/packageConfig');
 
 const AGENT_DIR = path.resolve(__dirname, '..');
-const PACKAGE_DIR = path.join(AGENT_DIR, 'dist', 'O Monstro');
+const PACKAGE_DIR = path.join(AGENT_DIR, 'dist', 'Ivy');
 const APP_DIR = path.join(PACKAGE_DIR, 'app');
-const INSTALLER_SCRIPT = path.join(PACKAGE_DIR, 'Instalar O Monstro.cmd');
+const INSTALLER_SCRIPT = path.join(PACKAGE_DIR, 'Instalar Ivy.cmd');
 const MIN_NODE_MAJOR = 22;
 const EXPECTED_SIGNER = 'OpenJS Foundation';
 const UTF8_BOM = '\uFEFF';
@@ -25,8 +27,8 @@ const POWERSHELL_EXE = path.join(process.env.SystemRoot || 'C:\\Windows', 'Syste
 
 const INSTALLER_SCRIPT_CONTENT = [
     '@echo off',
-    'rem Instalador do O Monstro: roda o agente com o Node.js oficial (assinado) que acompanha esta pasta.',
-    '"%~dp0app\\node.exe" "%~dp0app\\o-monstro.cjs" --instalar',
+    'rem Instalador da Ivy: roda o agente com o Node.js oficial (assinado) que acompanha esta pasta.',
+    '"%~dp0app\\node.exe" "%~dp0app\\ivy.cjs" --instalar',
     'if errorlevel 1 pause',
     '',
 ].join('\r\n');
@@ -46,6 +48,9 @@ async function main() {
     if (nodeMajor < MIN_NODE_MAJOR) throw new Error(`Node ${MIN_NODE_MAJOR}+ necessário`);
     assertOfficialNodeRuntime(process.execPath);
 
+    // Broker comum (gitignored; modelo broker.example.json) e chave pública da skill vão DENTRO do bundle.
+    const broker = loadBrokerConfig(DEV_BROKER_FILE);
+    const skillPublicKey = loadSkillPublicKey(DEV_SKILL_KEY_FILE);
     fs.rmSync(PACKAGE_DIR, { recursive: true, force: true });
     fs.mkdirSync(APP_DIR, { recursive: true });
 
@@ -56,10 +61,13 @@ async function main() {
         platform: 'node',
         target: `node${nodeMajor}`,
         format: 'cjs',
-        outfile: path.join(APP_DIR, 'o-monstro.cjs'),
+        outfile: path.join(APP_DIR, 'ivy.cjs'),
         external: ['bufferutil', 'utf-8-validate'],
-        // O agente instalado precisa saber onde está o repositório para "Publicar atualização".
-        define: { 'process.env.OMONSTRO_REPO_DIR': JSON.stringify(path.resolve(AGENT_DIR, '..')) },
+        define: {
+            'process.env.IVY_EMBEDDED_BROKER': JSON.stringify(JSON.stringify(broker)),
+            'process.env.IVY_EMBEDDED_SKILL_PUBLIC_KEY': JSON.stringify(skillPublicKey),
+            'process.env.IVY_EMBEDDED_RELEASE_PUBLIC_KEY': JSON.stringify(fs.readFileSync(DEV_RELEASE_KEY_FILE, 'utf8')),
+        },
         legalComments: 'none',
         logLevel: 'warning',
     });
@@ -77,7 +85,7 @@ async function main() {
     fs.writeFileSync(INSTALLER_SCRIPT, INSTALLER_SCRIPT_CONTENT);
 
     console.log(`\nPronto: ${PACKAGE_DIR}`);
-    console.log('Para instalar: dois cliques em "Instalar O Monstro.cmd".');
+    console.log('Para instalar: dois cliques em "Instalar Ivy.cmd".');
 }
 
 main().catch((error) => {

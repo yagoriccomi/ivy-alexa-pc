@@ -22,17 +22,17 @@ function fakeConsole() {
 test('shouldShowQuestionAndReturnTypedUsername', async () => {
     const { input, output, screen } = fakeConsole();
     const prompt = createConsolePrompt({ input, output });
-    const answer = prompt.ask('  Usuário da credencial do PC', { defaultValue: 'pc-o-monstro' });
+    const answer = prompt.ask('  Usuário da credencial do PC', { defaultValue: 'pc-ivy' });
     input.write('meu-usuario\n');
     assert.equal(await answer, 'meu-usuario');
-    assert.match(screen(), /Usuário da credencial do PC \[pc-o-monstro\]: /);
+    assert.match(screen(), /Usuário da credencial do PC \[pc-ivy\]: /);
 });
 
 test('shouldUseDefaultWhenUsernameIsEmpty', async () => {
     const { input, output } = fakeConsole();
-    const answer = createConsolePrompt({ input, output }).ask('Usuário', { defaultValue: 'pc-o-monstro' });
+    const answer = createConsolePrompt({ input, output }).ask('Usuário', { defaultValue: 'pc-ivy' });
     input.write('\n');
-    assert.equal(await answer, 'pc-o-monstro');
+    assert.equal(await answer, 'pc-ivy');
 });
 
 test('shouldReadPasswordWithoutEchoingIt', async () => {
@@ -55,13 +55,13 @@ test('shouldHandleBackspaceInPassword', async () => {
 test('shouldAskUsernameThenPasswordInSeparateFields', async () => {
     const { input, output, screen } = fakeConsole();
     const prompt = createConsolePrompt({ input, output });
-    const user = prompt.ask('  Usuário', { defaultValue: 'pc-o-monstro' });
+    const user = prompt.ask('  Usuário', { defaultValue: 'pc-ivy' });
     input.write('\n');
-    assert.equal(await user, 'pc-o-monstro');
+    assert.equal(await user, 'pc-ivy');
     const password = prompt.ask('  Senha', { hidden: true });
     input.write('segredo\r');
     assert.equal(await password, 'segredo');
-    assert.match(screen(), /Usuário \[pc-o-monstro\]: [\s\S]*\n  Senha: \*{7}\n$/);
+    assert.match(screen(), /Usuário \[pc-ivy\]: [\s\S]*\n  Senha: \*{7}\n$/);
 });
 
 test('shouldCallInterruptOnCtrlC', async () => {

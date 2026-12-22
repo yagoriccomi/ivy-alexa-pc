@@ -4,17 +4,17 @@ param(
     [switch]$SoAgente,       # gera so o instalador do agente
     [switch]$SemInstalar     # gera o instalador, mas nao abre
 )
-# Deploy do O Monstro. Manual completo em docs/DEPLOY.md.
+# Deploy da Ivy. Manual completo em docs/DEPLOY.md.
 #   1. testes (lambda e agente) e conferencia do catalogo
 #   2. skill: copia o codigo + modelo de voz (com seu nome de chamada e verbos) para o repositorio da
 #      Alexa-hosted e faz git push -> a Amazon compila e publica no estagio de desenvolvimento
-#   3. agente: gera dist\O Monstro e abre o instalador (pede administrador)
-# Configuracao privada (fora do Git): %LOCALAPPDATA%\OMonstro\deploy.json  { "skillId": "amzn1.ask.skill...." }
+#   3. agente: gera dist\Ivy e abre o instalador (pede administrador)
+# Configuracao privada (fora do Git): %LOCALAPPDATA%\Ivy\deploy.json  { "skillId": "amzn1.ask.skill...." }
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 
 $RepoDir = Split-Path -Parent $PSScriptRoot
-$UserDir = Join-Path $env:LOCALAPPDATA 'OMonstro'
+$UserDir = Join-Path $env:LOCALAPPDATA 'Ivy'
 $DeployConfigFile = Join-Path $UserDir 'deploy.json'
 $CloneParent = Join-Path $UserDir 'deploy'
 $CloneDir = Join-Path $CloneParent 'skill'
@@ -113,8 +113,8 @@ function Publish-Skill {
     Assert-AskLogin
     $skillId = Get-SkillId
     Update-SkillClone $skillId
-    Write-Step 'Copiando codigo e modelo de voz (com seu nome de chamada e verbos)'
-    Invoke-Checked 'node' @((Join-Path $RepoDir 'scripts\prepare-deploy.js'), '--clone', $CloneDir, '--preferences', $PreferencesFile, '--programs', $ProgramsFile)
+    Write-Step 'Copiando codigo e modelo de voz (verbos padrao, nome de chamada "a ivy")'
+    Invoke-Checked 'node' @((Join-Path $RepoDir 'scripts\prepare-deploy.js'), '--clone', $CloneDir)
     Write-Step 'Enviando para a Amazon (git push)'
     Invoke-Checked 'git' @('add', '-A') $CloneDir
     & git -C $CloneDir diff --cached --quiet
@@ -123,7 +123,7 @@ function Publish-Skill {
         return
     }
     # (o commit abaixo leva codigo E modelo para o repositorio da skill; o modelo tambem vai pela SMAPI)
-    Invoke-Checked 'git' @('commit', '-m', "deploy: O Monstro $(Get-Date -Format 'yyyy-MM-dd HH:mm')") $CloneDir
+    Invoke-Checked 'git' @('commit', '-m', "deploy: Ivy $(Get-Date -Format 'yyyy-MM-dd HH:mm')") $CloneDir
     Invoke-Checked 'git' @('push', 'origin', 'HEAD:master') $CloneDir
     # O git push publica o CODIGO; o modelo de voz precisa ir pela API (SMAPI), senao fica o antigo.
     Write-Step 'Enviando o modelo de voz (SMAPI)'
@@ -135,7 +135,7 @@ function Publish-Skill {
 function Publish-Agent {
     Write-Step 'Gerando o instalador do agente'
     Invoke-Checked 'npm' @('run', 'build:pacote') (Join-Path $RepoDir 'agent')
-    $installer = Join-Path $RepoDir 'agent\dist\O Monstro\Instalar O Monstro.cmd'
+    $installer = Join-Path $RepoDir 'agent\dist\Ivy\Instalar Ivy.cmd'
     if ($SemInstalar) {
         Write-Host "Instalador pronto: $installer"
         return
@@ -144,7 +144,7 @@ function Publish-Agent {
     Start-Process -FilePath $installer
 }
 
-Write-Host 'O Monstro - deploy' -ForegroundColor Green
+Write-Host 'Ivy - deploy' -ForegroundColor Green
 Assert-Tools
 if (-not $SemTestes) { Invoke-Tests }
 if (-not $SoAgente) { Publish-Skill }

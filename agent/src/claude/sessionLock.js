@@ -2,7 +2,7 @@
 /*
  * Trava do Claude Code por voz: PIN de 4 a 8 dígitos (hash scrypt com sal, nunca o PIN em texto) que abre uma
  * "sessão ativa" de 3 horas. "Encerrar sessão do Claude Code" fecha na hora. 5 erros em 15 min bloqueiam 15 min.
- * Arquivo privado do usuário: %LOCALAPPDATA%\OMonstro\claude-code.json.
+ * Arquivo privado do usuário: %LOCALAPPDATA%\Ivy\claude-code.json.
  */
 const crypto = require('crypto');
 const fs = require('fs');

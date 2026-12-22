@@ -1,8 +1,8 @@
 {
-  "name": "o-monstro-agent",
-  "version": "1.0.0",
+  "name": "ivy-agent",
+  "version": "2.0.0-beta.1",
   "private": true,
-  "description": "Agente Windows que executa ações predefinidas pedidas pela skill O Monstro",
+  "description": "Agente Windows que executa ações predefinidas pedidas pela skill Ivy",
   "main": "src/main.js",
   "bin": "src/main.js",
   "scripts": {

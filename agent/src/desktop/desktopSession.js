@@ -7,6 +7,8 @@ const fs = require('fs');
 const { ChannelMessage, ProofRole, createNonce, computeProof, proofMatches, attachLineChannel, connectToLoopback } = require('./localChannel');
 
 const RECONNECT_DELAY_MS = 5000;
+const MAX_NOTICE_LENGTH = 200;
+const PAIRING_CODE_TIMEOUT_MS = 15000;
 const HEARTBEAT_MS = 5000;
 
 const TrayState = Object.freeze({
@@ -21,12 +23,25 @@ const Notice = Object.freeze({
     CORE_STOPPED: 'O núcleo do agente parou. Os comandos da Alexa não serão executados.',
 });
 
+// Sem resposta do dono em 2 min, o pedido de pareamento conta como Não.
+const PAIRING_PROMPT_TIMEOUT_MS = 2 * 60 * 1000;
+
+/**
+ * Arquivo lido pelo tray.ps1 a cada segundo: estado, último balão, itens condicionais do menu e a pergunta de
+ * pareamento pendente. A resposta volta pelo stdout do ícone ("pair_yes <id>" / "pair_no <id>").
+ */
 function createStatusFileWriter(filePath, clock = Date.now) {
     let lastNotice;
     let noticeCounter = 0;
+    let lastState;
+    let menu;
+    let prompt;
+    let promptCounter = 0;
+    let settlePrompt;
     return {
         write(state) {
-            const content = { state, updatedAt: clock(), notice: lastNotice };
+            lastState = state;
+            const content = { state, updatedAt: clock(), notice: lastNotice, menu, prompt };
             try {
                 fs.writeFileSync(filePath, JSON.stringify(content));
             } catch (error) {
@@ -36,7 +51,34 @@ function createStatusFileWriter(filePath, clock = Date.now) {
         notify(text, state) {
             noticeCounter += 1;
             lastNotice = { id: noticeCounter, text };
-            this.write(state);
+            this.write(state === undefined ? lastState : state);
+        },
+        setMenu(flags) {
+            menu = { repo: flags.repo === true, claudeEnabled: flags.claudeEnabled === true };
+            this.write(lastState);
+        },
+        /** @returns {Promise<boolean>} true só com "Sim" para ESTE pedido */
+        askPairing(number, timeoutMs = PAIRING_PROMPT_TIMEOUT_MS) {
+            if (settlePrompt) settlePrompt(false);
+            promptCounter += 1;
+            prompt = { id: promptCounter, number: String(number) };
+            const id = promptCounter;
+            this.write(lastState);
+            return new Promise((resolve) => {
+                const timer = setTimeout(() => settle(false), timeoutMs);
+                const settle = (accepted) => {
+                    clearTimeout(timer);
+                    if (prompt && prompt.id === id) prompt = undefined;
+                    settlePrompt = undefined;
+                    resolve(accepted);
+                };
+                settlePrompt = (accepted, answeredId = id) => {
+                    if (answeredId === id) settle(accepted);
+                };
+            });
+        },
+        answerPairing(idText, accepted) {
+            if (settlePrompt) settlePrompt(accepted === true, Number(idText));
         },
     };
 }
@@ -53,9 +95,11 @@ function stateFromCoreStatus(status) {
  * @param {{ get: Function }} deps.localActions
  * @param {{ execute: Function }} deps.executor
  * @param {{ write: Function, notify: Function }} deps.statusWriter
+ * @param {(number: string) => Promise<boolean>} [deps.askPairing]  janela Sim/Não na frente das outras
  * @param {object} deps.logger
  */
-function createDesktopSession({ endpointFile, pipeSecret, localActions, executor, statusWriter, logger, connect = connectToLoopback, reconnectDelayMs = RECONNECT_DELAY_MS }) {
+function createDesktopSession({
+    endpointFile, pipeSecret, localActions, executor, statusWriter, logger, askPairing = async () => false, connect = connectToLoopback, reconnectDelayMs = RECONNECT_DELAY_MS }) {
     let channel;
     let socket;
     let clientNonce;
@@ -65,6 +109,7 @@ function createDesktopSession({ endpointFile, pipeSecret, localActions, executor
     let stopped = false;
     let heartbeat;
     let reconnectTimer;
+    let pendingCode;
 
     function setState(next) {
         state = next;
@@ -102,6 +147,15 @@ function createDesktopSession({ endpointFile, pipeSecret, localActions, executor
             setState(stateFromCoreStatus(message));
         } else if (message.type === ChannelMessage.EXECUTE && welcomed) {
             runDesktopAction(message).catch((error) => logger.error({ event: 'desktop_action_crashed', errorName: error.name }));
+        } else if (message.type === ChannelMessage.PAIR_ASK && welcomed && /^\d{2}$/.test(message.number || '')) {
+            Promise.resolve().then(() => askPairing(message.number)).catch(() => false).then((accepted) => {
+                if (channel) channel.send({ type: ChannelMessage.PAIR_ANSWER, id: message.id, accepted: accepted === true });
+            });
+        } else if (message.type === ChannelMessage.PAIR_CODE && welcomed && pendingCode) {
+            pendingCode(message.code);
+            pendingCode = undefined;
+        } else if (message.type === ChannelMessage.NOTIFY && welcomed && typeof message.text === 'string') {
+            statusWriter.notify(message.text.slice(0, MAX_NOTICE_LENGTH), state);
         }
     }
 
@@ -168,6 +222,20 @@ function createDesktopSession({ endpointFile, pipeSecret, localActions, executor
         pause: () => sendToCore(ChannelMessage.PAUSE),
         resume: () => sendToCore(ChannelMessage.RESUME),
         shutdownCore: () => sendToCore(ChannelMessage.SHUTDOWN),
+        /** Pede ao núcleo um código novo de pareamento; resolve com o código ou undefined. */
+        requestPairingCode() {
+            if (!sendToCore(ChannelMessage.PAIR_CODE_REQUEST)) return Promise.resolve(undefined);
+            return new Promise((resolve) => {
+                const timer = setTimeout(() => {
+                    pendingCode = undefined;
+                    resolve(undefined);
+                }, PAIRING_CODE_TIMEOUT_MS);
+                pendingCode = (code) => {
+                    clearTimeout(timer);
+                    resolve(/^\d{6}$/.test(code || '') ? code : undefined);
+                };
+            });
+        },
     };
 }
 

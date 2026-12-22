@@ -1,5 +1,5 @@
 param()
-# Detector de programas do O Monstro (so LEITURA). Escreve no stdout um JSON com os programas do menu Iniciar:
+# Detector de programas da Ivy (so LEITURA). Escreve no stdout um JSON com os programas do menu Iniciar:
 #   [{ name, appId, folder, exes: [..] }]
 # appId: id do menu Iniciar (abre com explorer.exe shell:AppsFolder\<appId>), igual ao clique no menu.
 # folder + exes: onde ficam os executaveis do programa (para fechar/destravar pelo CAMINHO, nunca so pelo nome).

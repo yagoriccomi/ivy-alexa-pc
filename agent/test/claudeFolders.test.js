@@ -7,7 +7,7 @@ const path = require('path');
 const { createClaudeFolders, scanClaudeProjects, FolderStatus } = require('../src/claude/claudeFolders');
 
 function setup() {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'omonstro-folders-'));
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ivy-folders-'));
     const projectsDir = path.join(root, 'projects');
     const folders = {};
     for (const name of ['comandos-em-meu-computador', 'Gerador-de-Imagens', 'Calculo-de-Recisao', 'Gerador-de-Videos']) {

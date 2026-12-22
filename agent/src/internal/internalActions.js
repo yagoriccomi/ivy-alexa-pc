@@ -60,9 +60,11 @@ function isHelperOk(reply) {
  * @param {{ activeCurrent: Function, previousFor: Function, isActive: Function, remember: Function, release: Function }} [deps.claudeChats]
  * @param {(text: string) => void} [deps.notify]   balão perto do relógio
  */
+const CLAUDE_GATED_ACTIONS = Object.freeze(['perguntar_claude', 'claude_code_ordem']);
+
 function createInternalRunner({
     inputHelper, loadPrograms, launcher, logger, claudeJobs, sessionLock, claudeFolders, claudeChats, notify = () => {},
-    setTimer = setTimeout, closeGraceMs = CLOSE_GRACE_MS,
+    isClaudeEnabled = () => true, setTimer = setTimeout, closeGraceMs = CLOSE_GRACE_MS,
 }) {
     async function helper(verb, argument) {
         const reply = await inputHelper.run(verb, argument);
@@ -128,7 +130,7 @@ function createInternalRunner({
     function orderClaudeCode(params) {
         const status = sessionLock.check(params.pin);
         if (status === LockStatus.NO_PIN) {
-            notify('Defina o PIN do Claude Code no ícone do O Monstro (menu Claude Code).');
+            notify('Defina o PIN do Claude Code no ícone da Ivy (menu Claude Code).');
             return { ok: false };
         }
         if (status !== LockStatus.OK) return LOCK_RESULTS[status];
@@ -137,7 +139,7 @@ function createInternalRunner({
         const current = !namesProject(params.ordem) && !params.projeto ? claudeChats.activeCurrent() : undefined;
         const target = current ? { status: FolderStatus.OK, folder: current.folder, order: params.ordem } : claudeFolders.resolve(params.ordem, params.projeto);
         if (target.status === FolderStatus.NO_DEFAULT) {
-            notify('Marque uma pasta padrão do Claude Code (ícone do O Monstro → Claude Code → Editar lista de pastas).');
+            notify('Marque uma pasta padrão do Claude Code (ícone da Ivy → Claude Code → Editar lista de pastas).');
             return { ok: false };
         }
         if (target.status !== FolderStatus.OK) {
@@ -155,7 +157,7 @@ function createInternalRunner({
             claudeJobs.order(target.order, target.folder, { sessionId, onSession: (id) => claudeChats.remember(target.folder, id) });
         } catch (error) {
             logger.warn({ event: 'claude_order_refused', code: error.code });
-            if (error.code === 'no_project_folder') notify('A pasta do Claude Code não existe mais. Atualize a lista no ícone do O Monstro.');
+            if (error.code === 'no_project_folder') notify('A pasta do Claude Code não existe mais. Atualize a lista no ícone da Ivy.');
             return { ok: false };
         }
         return { ok: true };
@@ -193,6 +195,8 @@ function createInternalRunner({
         async run(actionId, params) {
             const handler = handlers[actionId];
             if (!handler) return { ok: false };
+            // Claude Code desligado (padrão da instalação): perguntas e ordens recusadas; o PIN continua valendo quando ligado.
+            if (CLAUDE_GATED_ACTIONS.includes(actionId) && !isClaudeEnabled()) return { ok: false };
             return handler(params);
         },
         actionIds: Object.keys(handlers),

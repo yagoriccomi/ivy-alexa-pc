@@ -1,6 +1,6 @@
 'use strict';
 /*
- * Lista PRIVADA de programas (%LOCALAPPDATA%\OMonstro\programas.json): fica só neste PC, nunca vai para o Git.
+ * Lista PRIVADA de programas (%LOCALAPPDATA%\Ivy\programas.json): fica só neste PC, nunca vai para o Git.
  * O dono edita no Bloco de Notas: liga/desliga programas, coloca apelidos, desliga verbos e ajusta processos.
  * "Atualizar lista de programas" detecta de novo e MANTÉM essas edições.
  */
@@ -52,7 +52,7 @@ const KNOWN_EXTRA_PROCESSES = Object.freeze({
 const INACTIVE_BY_DEFAULT = /\b(uninstall|desinstalar|remover|readme|leia me|help|ajuda|manual|documentation|documentacao|reference|localization|website|license|licenca|release notes|changelog|faq|support|suporte)\b/;
 
 const README = Object.freeze([
-    'Lista privada de programas do O Monstro. Fica só neste PC.',
+    'Lista privada de programas da Ivy. Fica só neste PC.',
     'ativo: true/false liga ou desliga o programa para a Alexa.',
     'apelidos: outros nomes que você fala (quantos quiser). Ex.: ["vs code", "editor"].',
     'verbosDesligados: verbos que NÃO valem para este programa. Ex.: ["ligar"]. Os verbos ficam em "verbos".',

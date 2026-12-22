@@ -43,22 +43,29 @@ function createRateLimiter({ windowMs = RATE_LIMIT_WINDOW_MS, max = RATE_LIMIT_M
     };
 }
 
+/** Tipos aceitos no tópico cmd: comando da Alexa e confirmação de pareamento. */
+const ACCEPTED_KINDS = Object.freeze([protocol.MessageType.COMMAND, protocol.MessageType.PAIR_CONFIRM]);
+
 /**
- * @returns {{ inspect: (raw: Buffer|string) => ({ ok: true, command: object } | { ok: false, reason: string }) }}
+ * @returns {{ inspect: (raw: Buffer|string) => ({ ok: true, kind: string, command: object } | { ok: false, reason: string }) }}
  */
-function createCommandGuard({ secret, clock = Date.now, replayGuard = createReplayGuard(), rateLimiter = createRateLimiter() }) {
+function createCommandGuard({ pcKey, deviceId, clock = Date.now, replayGuard = createReplayGuard(), rateLimiter = createRateLimiter() }) {
     return {
         inspect(raw) {
             const now = clock();
             let command;
+            let kind;
             try {
-                command = protocol.verify(protocol.parse(raw), { secret, expectedType: protocol.MessageType.COMMAND, now });
+                if (Buffer.byteLength(raw) > protocol.MAX_MESSAGE_BYTES) return { ok: false, reason: 'too_large' };
+                const message = protocol.parse(raw);
+                kind = ACCEPTED_KINDS.includes(message && message.type) ? message.type : protocol.MessageType.COMMAND;
+                command = protocol.decodeMessage(message, { pcKey, expectedType: kind, expectedDeviceId: deviceId, now });
             } catch (error) {
                 return { ok: false, reason: error.code || 'malformed' };
             }
             if (!replayGuard.remember(command.requestId, now)) return { ok: false, reason: 'replayed' };
-            if (!rateLimiter.allow(now)) return { ok: false, reason: 'rate_limited', command };
-            return { ok: true, command };
+            if (!rateLimiter.allow(now)) return { ok: false, reason: 'rate_limited', kind, command };
+            return { ok: true, kind, command };
         },
     };
 }

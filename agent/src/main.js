@@ -1,7 +1,9 @@
 'use strict';
 /*
- * node.exe o-monstro.cjs   (instalado em C:\Program Files\OMonstro, com o Node.js oficial assinado)
- *   (sem argumentos) | --instalar   assistente de instalação
+ * node.exe ivy.cjs   (instalado em %LOCALAPPDATA%\Programs\Ivy, com o Node.js oficial assinado)
+ *   (sem argumentos) | --instalar   1ª instalação (pede administrador) e código de pareamento
+ *   --atualizar                     depois do Setup copiar arquivos novos: religa sem perguntas e sem admin
+ *   --parar                         encerra núcleo e bandeja desta instalação (o Setup chama antes de copiar)
  *   --nucleo                        núcleo (tarefa agendada na inicialização do Windows)
  *   --desktop                       ícone na bandeja + ações de tela (tarefa agendada no logon)
  *   --desinstalar                   remove o agente
@@ -10,7 +12,9 @@
 const path = require('path');
 const paths = require('./config/paths');
 const { publicCatalog } = require('./shared');
-const { loadAgentConfig } = require('./config/agentConfig');
+const { loadAgentConfig, validateAgentConfig } = require('./config/agentConfig');
+const packageConfig = require('./config/packageConfig');
+const { createPairingPublisher } = require('./core/pairing');
 const { loadLocalActions } = require('./config/localActions');
 const { createLocalLogger } = require('./logger/localLogger');
 const { createActionExecutor } = require('./executor/actionExecutor');
@@ -22,7 +26,7 @@ const { createAgentCore } = require('./core/agentCore');
 const { createDesktopSession, createStatusFileWriter } = require('./desktop/desktopSession');
 const fs = require('fs');
 const childProcess = require('child_process');
-const { startTray, TrayCommand, POWERSHELL_EXE, NOTEPAD_EXE } = require('./desktop/trayController');
+const { startTray, TrayCommand, menuFlags, POWERSHELL_EXE, NOTEPAD_EXE } = require('./desktop/trayController');
 const { createInputHelper } = require('./desktop/inputHelper');
 const { createInternalRunner } = require('./internal/internalActions');
 const { createLauncher } = require('./internal/launcher');
@@ -33,8 +37,11 @@ const { createSessionLock } = require('./claude/sessionLock');
 const { createClaudeFolders } = require('./claude/claudeFolders');
 const { createClaudeChats } = require('./claude/claudeChats');
 const { isPackagedInstall, DEV_ASSET_PATHS, assetPath } = require('./assets');
+const os = require('os');
+const { createUpdater } = require('./update/updater');
+const updateNetwork = require('./update/network');
 
-const VERSION = '2.0.0';
+const VERSION = require('../package.json').version;
 const EXIT_FAILURE = 1;
 
 function installGlobalErrorHandlers(logger) {
@@ -68,12 +75,14 @@ async function runCore() {
     const pauseState = createPauseState(paths.STATE_FILE);
     let brokerStatus = BrokerStatus.CONNECTING;
     let transport;
+    let pairing;
 
     const bridge = createDesktopBridge({
         endpointFile: paths.CORE_ENDPOINT_FILE,
         pipeSecret: config.pipeSecret,
         logger,
         getStatus: () => ({ broker: brokerStatus, paused: pauseState.isPaused() }),
+        onPairingCodeRequested: () => (pairing ? pairing.publishNewCode() : undefined),
         onPauseChange: (paused) => {
             pauseState.setPaused(paused);
             logger.info({ event: paused ? 'paused_by_user' : 'resumed_by_user' });
@@ -98,14 +107,32 @@ async function runCore() {
     const core = createAgentCore({
         config,
         transport,
-        guard: createCommandGuard({ secret: config.hmacSecret }),
+        guard: createCommandGuard({ pcKey: config.pcKey, deviceId: config.deviceId }),
         localActions,
         executor: createActionExecutor({ logger }),
         desktopBridge: bridge,
         pauseState,
+        onPaired: () => bridge.notify('Pareado com a Alexa. Já pode pedir.'),
         logger,
     });
+    pairing = createPairingPublisher({ config, transport, skillPublicKey: packageConfig.skillPublicKey() });
     await core.start();
+    if (isPackagedInstall()) checkForUpdate(logger);
+}
+
+/** Ao ligar: release nova assinada pelo dono roda o Setup silencioso (ele encerra este processo). */
+function checkForUpdate(logger) {
+    const updater = createUpdater({
+        currentVersion: VERSION,
+        publicKeyPem: packageConfig.releasePublicKey(),
+        ...updateNetwork,
+        tempDir: path.join(os.tmpdir(), 'ivy-update'),
+        logger: {
+            info: (detail) => logger.info({ event: 'update', detail }),
+            warn: (detail) => logger.warn({ event: 'update_failed', detail }),
+        },
+    });
+    updater.checkAndUpdate().catch(() => {});
 }
 
 /** Abre um arquivo no Bloco de Notas (lista de programas, rotinas sugeridas). */
@@ -215,6 +242,7 @@ function runDesktop() {
         notify,
         logger,
     });
+    const isClaudeEnabled = () => readClaudeEnabled(logger);
     const internalRunner = createInternalRunner({
         inputHelper: createInputHelper({ scriptPath: assetPath('input-helper.ps1', paths.INPUT_HELPER_SCRIPT), logger }),
         loadPrograms: () => programs.load(),
@@ -224,6 +252,7 @@ function runDesktop() {
         claudeFolders,
         claudeChats: createClaudeChats({ filePath: paths.CLAUDE_CHATS_FILE }),
         notify,
+        isClaudeEnabled,
         logger,
     });
     const session = createDesktopSession({
@@ -232,9 +261,12 @@ function runDesktop() {
         localActions,
         executor: createActionExecutor({ logger, internalRunner }),
         statusWriter,
+        askPairing: (number) => statusWriter.askPairing(number),
         logger,
     });
     currentSession = session;
+    const refreshMenu = () => statusWriter.setMenu(menuFlags({ deployScript: paths.DEPLOY_SCRIPT, claudeEnabled: isClaudeEnabled() }));
+    refreshMenu();
     session.start();
     // Primeira execução: cria a lista privada sozinha (o dono depois edita pelo menu).
     if (!fs.existsSync(paths.CLAUDE_FOLDERS_FILE)) {
@@ -252,12 +284,54 @@ function runDesktop() {
         logFile: path.join(paths.LOG_DIR, 'agent.log'),
         session,
         logger,
-        menuActions: createMenuActions({ programs, statusWriter, session, logger, sessionLock, claudeFolders }),
+        menuActions: {
+            ...createMenuActions({ programs, statusWriter, session, logger, sessionLock, claudeFolders }),
+            ...createPairingAndClaudeActions({ statusWriter, session, notify, refreshMenu, logger }),
+        },
         onExit: () => {
             session.stop();
             process.exit(0);
         },
     });
+}
+
+/** Lê claudeEnabled do config.json a cada uso (o item da bandeja grava). Ilegível = desligado. */
+function readClaudeEnabled(logger) {
+    try {
+        return loadAgentConfig(paths.CONFIG_FILE).claudeEnabled === true;
+    } catch (error) {
+        logger.warn({ event: 'claude_flag_unreadable', errorName: error.name });
+        return false;
+    }
+}
+
+function writeClaudeEnabled(enabled) {
+    const content = JSON.parse(fs.readFileSync(paths.CONFIG_FILE, 'utf8').replace(/^\uFEFF/, ''));
+    const next = { ...content, claudeEnabled: enabled === true };
+    validateAgentConfig(next);
+    fs.writeFileSync(paths.CONFIG_FILE, `${JSON.stringify(next, null, 2)}\n`);
+}
+
+/** Itens novos da bandeja: código de pareamento, resposta Sim/Não e liga/desliga do Claude Code. */
+function createPairingAndClaudeActions({ statusWriter, session, notify, refreshMenu, logger }) {
+    return {
+        [TrayCommand.PAIRING_CODE]: async () => {
+            const code = await session.requestPairingCode();
+            notify(code
+                ? `Código de pareamento: ${code}. Fale este código na skill da Ivy (vale 15 minutos).`
+                : 'Não consegui gerar o código agora. Confira a internet e tente de novo.');
+        },
+        [TrayCommand.PAIR_YES]: (id) => statusWriter.answerPairing(id, true),
+        [TrayCommand.PAIR_NO]: (id) => statusWriter.answerPairing(id, false),
+        [TrayCommand.CLAUDE_TOGGLE]: () => {
+            const enabled = !readClaudeEnabled(logger);
+            writeClaudeEnabled(enabled);
+            refreshMenu();
+            notify(enabled
+                ? 'Claude Code ligado. Ordens continuam pedindo o PIN.'
+                : 'Claude Code desligado. A Alexa não manda mais perguntas nem ordens para ele.');
+        },
+    };
 }
 
 async function main(argv) {
@@ -268,14 +342,18 @@ async function main(argv) {
         case '--desktop':
             return runDesktop();
         case '--versao':
-            console.log(`o-monstro ${VERSION}`);
+            console.log(`ivy ${VERSION}`);
             return undefined;
         case '--desinstalar':
             return require('./install/installer').runUninstall();
         case '--instalar':
             return require('./install/installer').runInstall(argv);
+        case '--atualizar':
+            return require('./install/installer').runUpdate(argv);
+        case '--parar':
+            return require('./install/installer').runStop();
         default:
-            console.error('Uso: node.exe o-monstro.cjs [--instalar | --desinstalar | --versao]');
+            console.error('Uso: node.exe ivy.cjs [--instalar | --atualizar | --parar | --desinstalar | --versao]');
             process.exitCode = EXIT_FAILURE;
             return undefined;
     }

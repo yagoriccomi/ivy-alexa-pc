@@ -2,12 +2,14 @@
 /* Ponto de entrada da skill: só monta as dependências e a cadeia de handlers. */
 const Alexa = require('ask-sdk-core');
 const { catalog } = require('./domain/catalog');
-const { createSecretsLoader, createS3ObjectReader } = require('./config/secretsLoader');
+const { createSecretsLoader, createS3ObjectStore } = require('./config/secretsLoader');
+const { createDeviceRegistry } = require('./devices/deviceRegistry');
 const { connectMqttTransport } = require('./messaging/mqttTransport');
 const { createActionHandlers } = require('./handlers/actionHandler');
+const { createPairingHandlers } = require('./handlers/pairingHandler');
 const builtIn = require('./handlers/builtInHandlers');
 
-const USER_AGENT = 'o-monstro/1.0';
+const USER_AGENT = 'ivy/1.0';
 
 /** Log estruturado de uma linha. Só recebe campos sem dados pessoais (actionId, requestId, códigos). */
 const logger = Object.freeze({
@@ -15,11 +17,12 @@ const logger = Object.freeze({
     error: (fields) => console.error(JSON.stringify({ level: 'error', ...fields })),
 });
 
-function createSkill({ loadSecrets, connectTransport, log = logger }) {
+function createSkill({ loadSecrets, connectTransport, deviceRegistry, log = logger, timing }) {
     return Alexa.SkillBuilders.custom()
         .addRequestHandlers(
             builtIn.LaunchRequestHandler,
-            ...createActionHandlers({ catalog, loadSecrets, connectTransport, logger: log }),
+            ...createPairingHandlers({ loadSecrets, connectTransport, deviceRegistry, logger: log, timing }),
+            ...createActionHandlers({ catalog, loadSecrets, connectTransport, deviceRegistry, logger: log }),
             builtIn.HelpIntentHandler,
             builtIn.CancelAndStopIntentHandler,
             builtIn.SessionEndedRequestHandler,
@@ -34,11 +37,11 @@ exports.createSkill = createSkill;
 // Handler assíncrono (sem callback): compatível com os runtimes Node atuais da Lambda.
 exports.handler = async (event, context) => {
     if (!productionSkill) {
-        const loadSecrets = createSecretsLoader({
-            readObject: createS3ObjectReader(),
-            bucket: process.env.S3_PERSISTENCE_BUCKET,
-        });
-        productionSkill = createSkill({ loadSecrets, connectTransport: connectMqttTransport }).create();
+        const store = createS3ObjectStore();
+        const bucket = process.env.S3_PERSISTENCE_BUCKET;
+        const loadSecrets = createSecretsLoader({ readObject: store.readObject, bucket });
+        const deviceRegistry = createDeviceRegistry({ ...store, bucket });
+        productionSkill = createSkill({ loadSecrets, connectTransport: connectMqttTransport, deviceRegistry }).create();
     }
     return productionSkill.invoke(event, context);
 };

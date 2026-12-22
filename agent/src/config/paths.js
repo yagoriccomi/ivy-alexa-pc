@@ -1,27 +1,46 @@
 'use strict';
-/* Caminhos fixos do agente. OMONSTRO_DATA_DIR só existe para testes e desenvolvimento. */
+/* Caminhos fixos do agente. IVY_DATA_DIR só existe para testes e desenvolvimento. */
+const fs = require('fs');
 const path = require('path');
 
-const APP_FOLDER = 'OMonstro';
-const DATA_DIR = process.env.OMONSTRO_DATA_DIR
+const APP_FOLDER = 'Ivy';
+const DATA_DIR = process.env.IVY_DATA_DIR
     || path.join(process.env.ProgramData || 'C:\\ProgramData', APP_FOLDER);
-const INSTALL_DIR = path.join(process.env.ProgramFiles || 'C:\\Program Files', APP_FOLDER);
+const LOCAL_APP_DATA = process.env.LOCALAPPDATA || path.join(process.env.USERPROFILE || 'C:\\Users\\Default', 'AppData', 'Local');
+// App na pasta do usuário (o Setup copia para cá): atualizar não pede administrador.
+const INSTALL_DIR = process.env.IVY_INSTALL_DIR || path.join(LOCAL_APP_DATA, 'Programs', APP_FOLDER);
 // Pasta PRIVADA do usuário (só a sessão de desktop usa): lista de programas e preferências. Fora do Git.
-const USER_DATA_DIR = process.env.OMONSTRO_USER_DATA_DIR
-    || path.join(process.env.LOCALAPPDATA || path.join(process.env.USERPROFILE || 'C:\\Users\\Default', 'AppData', 'Local'), APP_FOLDER);
+const USER_DATA_DIR = process.env.IVY_USER_DATA_DIR || path.join(LOCAL_APP_DATA, APP_FOLDER);
+// Instalação antiga ("O Monstro"), só para a migração.
+const LEGACY = Object.freeze({
+    installDir: path.join(process.env.ProgramFiles || 'C:\\Program Files', 'O Monstro'),
+    userDataDir: path.join(LOCAL_APP_DATA, 'OMonstro'),
+    dataDir: path.join(process.env.ProgramData || 'C:\\ProgramData', 'OMonstro'),
+    tasks: Object.freeze(['\\O Monstro\\Nucleo', '\\O Monstro\\Area de trabalho']),
+});
 
-// Repositório de onde o pacote foi gerado (o build grava o caminho): o deploy roda o script de lá.
-const REPO_DIR = process.env.OMONSTRO_REPO_DIR || path.resolve(__dirname, '..', '..', '..');
+// Repositório local (só o dono): campo "pastaRepositorio" das preferências privadas. Fora dele, o pacote
+// instalado não acha scripts/deploy.ps1 e os menus "Atualizar"/"Publicar skill" somem.
+function repoDirFromPreferences() {
+    try {
+        const folder = JSON.parse(fs.readFileSync(path.join(USER_DATA_DIR, 'preferencias.json'), 'utf8')).pastaRepositorio;
+        return typeof folder === 'string' && path.isAbsolute(folder) ? folder : null;
+    } catch {
+        return null;
+    }
+}
+const REPO_DIR = process.env.IVY_REPO_DIR || repoDirFromPreferences() || path.resolve(__dirname, '..', '..', '..');
 
 module.exports = Object.freeze({
     REPO_DIR,
     DEPLOY_SCRIPT: path.join(REPO_DIR, 'scripts', 'deploy.ps1'),
     APP_FOLDER,
     DATA_DIR,
+    LEGACY,
     INSTALL_DIR,
     INSTALLED_NODE: path.join(INSTALL_DIR, 'node.exe'),
-    INSTALLED_APP: path.join(INSTALL_DIR, 'o-monstro.cjs'),
-    UNINSTALL_SCRIPT: path.join(INSTALL_DIR, 'Desinstalar O Monstro.cmd'),
+    INSTALLED_APP: path.join(INSTALL_DIR, 'ivy.cjs'),
+    UNINSTALL_SCRIPT: path.join(INSTALL_DIR, 'Desinstalar Ivy.cmd'),
     CONFIG_FILE: path.join(DATA_DIR, 'config.json'),
     ACTIONS_FILE: path.join(DATA_DIR, 'actions.json'),
     STATE_FILE: path.join(DATA_DIR, 'state.json'),

@@ -14,7 +14,7 @@ const { createInternalRunner } = require('../src/internal/internalActions');
 const QUIET_LOGGER = { info() {}, warn() {}, error() {} };
 
 function tempDir() {
-    return fs.mkdtempSync(path.join(os.tmpdir(), 'omonstro-claude-'));
+    return fs.mkdtempSync(path.join(os.tmpdir(), 'ivy-claude-'));
 }
 
 // ---------- trava (PIN + sessão de 3 h) ----------
@@ -219,7 +219,7 @@ test('shouldRefuseOrderWithoutProjectFolder', () => {
 // ---------- ações internas ----------
 function runnerWith({
     lockStatus = LockStatus.OK, answer = { state: JobState.NONE }, folder = { status: 'ok', folder: 'C:\\P', order: 'rode os testes' },
-    active, previous,
+    active, previous, claudeEnabled = true,
 } = {}) {
     const remembered = [];
     const asked = [];
@@ -246,6 +246,7 @@ function runnerWith({
         },
         sessionLock: { check: () => lockStatus, revoke: () => { revoked = true; } },
         notify: (text) => notices.push(text),
+        isClaudeEnabled: () => claudeEnabled,
         logger: QUIET_LOGGER,
     });
     return { runner, asked, ordered, notices, remembered, wasRevoked: () => revoked };
@@ -258,6 +259,13 @@ test('shouldStartQuestionAndReadSummaryStates', async () => {
     assert.deepEqual(await runner.run('resposta_claude', {}), { ok: false, status: 'not_found' });
     assert.deepEqual(await runnerWith({ answer: { state: JobState.RUNNING } }).runner.run('resposta_claude', {}), { ok: false, status: 'pending' });
     assert.deepEqual(await runnerWith({ answer: { state: JobState.DONE, summary: 'Canberra.' } }).runner.run('resposta_claude', {}), { ok: true, text: 'Canberra.' });
+});
+
+test('shouldBlockQuestionsAndOrdersWhenClaudeIsDisabled', async () => {
+    const { runner, asked, ordered } = runnerWith({ claudeEnabled: false });
+    assert.deepEqual(await runner.run('perguntar_claude', { pergunta: 'oi' }), { ok: false });
+    assert.deepEqual(await runner.run('claude_code_ordem', { ordem: 'rode os testes' }), { ok: false });
+    assert.deepEqual([asked, ordered], [[], []]);
 });
 
 test('shouldGateOrdersBySessionLock', async () => {

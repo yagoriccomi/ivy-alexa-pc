@@ -1,6 +1,6 @@
 'use strict';
 /*
- * Lista PRIVADA de pastas do Claude Code (%LOCALAPPDATA%\OMonstro\pastas-claude-code.json): importada do histórico
+ * Lista PRIVADA de pastas do Claude Code (%LOCALAPPDATA%\Ivy\pastas-claude-code.json): importada do histórico
  * do Claude Code (~/.claude/projects/*\/*.jsonl guarda a pasta real em "cwd"), editável no Bloco de Notas.
  *
  * Por voz: "mandar o Claude Code no projeto comandos rodar os testes" → pasta "comandos-em-meu-computador",
@@ -26,9 +26,9 @@ const FolderStatus = Object.freeze({ OK: 'ok', AMBIGUOUS: 'ambiguous', NOT_FOUND
 
 const README = Object.freeze([
     'Pastas onde o Claude Code recebe ordens por voz. Fica só neste PC.',
-    'ativo: true/false. apelidos: outros nomes que você fala ("comandos", "monstro").',
+    'ativo: true/false. apelidos: outros nomes que você fala ("comandos", "ivy").',
     'padrao: true na pasta usada quando você não diz "no projeto …" (só uma).',
-    'Por voz: "pede para o monstro mandar o Claude Code no projeto <nome> <ordem>".',
+    'Por voz: "pede para a ivy mandar o Claude Code no projeto <nome> <ordem>".',
 ]);
 
 function isUsableFolder(folder) {

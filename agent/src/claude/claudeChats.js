@@ -2,7 +2,7 @@
 /*
  * Vínculo de chat do Claude Code por voz: a primeira ordem cria (ou retoma) um chat e as ordens seguintes vão
  * para o MESMO chat enquanto houver uso nas últimas 3 horas. Passado esse tempo, a próxima ordem pergunta se é
- * para continuar o chat anterior ou começar um novo. Arquivo privado: %LOCALAPPDATA%\OMonstro\claude-chats.json.
+ * para continuar o chat anterior ou começar um novo. Arquivo privado: %LOCALAPPDATA%\Ivy\claude-chats.json.
  */
 const fs = require('fs');
 const path = require('path');

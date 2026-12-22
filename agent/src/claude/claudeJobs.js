@@ -22,7 +22,7 @@ const JobState = Object.freeze({ NONE: 'none', RUNNING: 'running', DONE: 'done' 
 const FAILURE_SUMMARIES = Object.freeze({
     not_logged_in: 'O Claude Code do computador está sem login. Abra um terminal, rode claude e use /login.',
     claude_not_installed: 'Não achei o Claude Code instalado neste computador.',
-    no_project_folder: 'Escolha a pasta do Claude Code no ícone do O Monstro, perto do relógio.',
+    no_project_folder: 'Escolha a pasta do Claude Code no ícone da Ivy, perto do relógio.',
     claude_timeout: 'O Claude demorou demais e eu parei de esperar.',
 });
 const GENERIC_FAILURE = 'O Claude não conseguiu responder desta vez.';

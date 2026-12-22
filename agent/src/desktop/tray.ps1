@@ -1,10 +1,13 @@
 ﻿param(
     [Parameter(Mandatory = $true)][string]$StatusFile,
+    [Parameter(Mandatory = $true)][string]$LogFile,
     [Parameter(Mandatory = $true)][int]$ParentPid
 )
-# Icone da bandeja do O Monstro.
+# Icone da bandeja da Ivy.
 # So LE o arquivo de status escrito pela sessao de desktop e ESCREVE comandos fixos no stdout
-# (pause | resume | openlog | shutdown | quit | programs_refresh | programs_edit | routines | deploy | rename <nome>).
+# (pause | resume | openlog | shutdown | quit | programs_refresh | programs_edit | routines | deploy | rename <nome>
+#  | claude_toggle | pairing_code | pair_yes <id> | pair_no <id>).
+# "Copiar log" le so o arquivo -LogFile (fixo, ja mascarado) e poe as ultimas linhas na area de transferencia.
 # Nenhum texto externo e executado aqui; o nome digitado em "Trocar nome" e validado pelo agente.
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
@@ -23,14 +26,17 @@ $Labels = @{
     offline   = 'sem conexão, tentando de novo'
     core_down = 'núcleo parado'
 }
-$AppName = 'O Monstro'
+$AppName = 'Ivy'
 $PollIntervalMs = 1000
 $OfflineNoticeAfterSeconds = 60
 $BalloonTimeoutMs = 5000
+$CopyLogLines = 200
 
 $script:IconCache = @{}
 $script:State = 'core_down'
 $script:LastNoticeId = 0
+$script:LastPromptId = 0
+$script:Menu = @{ repo = $false; claudeEnabled = $false }
 $script:OfflineSince = $null
 $script:OfflineNoticeShown = $false
 
@@ -107,6 +113,8 @@ $headerItem.Enabled = $false
 [void]$menu.Items.Add((New-Object System.Windows.Forms.ToolStripSeparator))
 $pauseItem = $menu.Items.Add('Pausar ações')
 $logItem = $menu.Items.Add('Abrir log')
+$copyLogItem = $menu.Items.Add('Copiar log')
+$pairingCodeItem = $menu.Items.Add('Mostrar código de pareamento')
 [void]$menu.Items.Add((New-Object System.Windows.Forms.ToolStripSeparator))
 $programsMenu = New-Object System.Windows.Forms.ToolStripMenuItem 'Programas'
 $refreshItem = $programsMenu.DropDownItems.Add('Atualizar lista de programas')
@@ -114,6 +122,7 @@ $editItem = $programsMenu.DropDownItems.Add('Editar lista de programas')
 $routinesItem = $programsMenu.DropDownItems.Add('Gerar rotinas sugeridas do app Alexa')
 [void]$menu.Items.Add($programsMenu)
 $claudeMenu = New-Object System.Windows.Forms.ToolStripMenuItem 'Claude Code'
+$claudeToggleItem = $claudeMenu.DropDownItems.Add('Ligar Claude Code')
 $claudeAnswerItem = $claudeMenu.DropDownItems.Add('Abrir última resposta do Claude')
 $claudeImportItem = $claudeMenu.DropDownItems.Add('Importar pastas do Claude Code')
 $claudeFoldersEditItem = $claudeMenu.DropDownItems.Add('Editar lista de pastas')
@@ -122,22 +131,36 @@ $claudePinItem = $claudeMenu.DropDownItems.Add('Definir PIN…')
 $claudeLockItem = $claudeMenu.DropDownItems.Add('Encerrar sessão (pede o PIN de novo)')
 [void]$menu.Items.Add($claudeMenu)
 $renameItem = $menu.Items.Add('Trocar nome de chamada…')
-$updateItem = $menu.Items.Add('Atualizar O Monstro…')
+$updateItem = $menu.Items.Add('Atualizar a Ivy…')
 $deployItem = $menu.Items.Add('Publicar skill na Alexa…')
 [void]$menu.Items.Add((New-Object System.Windows.Forms.ToolStripSeparator))
 $shutdownItem = $menu.Items.Add('Desligar o agente…')
 $quitItem = $menu.Items.Add('Fechar ícone')
 
+# Dono TopMost: sem ele, a confirmação nasce atrás das outras janelas.
+$topOwner = New-Object System.Windows.Forms.Form -Property @{ TopMost = $true; ShowInTaskbar = $false }
+
 $pauseItem.add_Click({
     if ($script:State -eq 'paused') { Send-Command 'resume' } else { Send-Command 'pause' }
 })
 $logItem.add_Click({ Send-Command 'openlog' })
+$copyLogItem.add_Click({
+    try {
+        $lines = Get-Content -LiteralPath $LogFile -Tail $CopyLogLines -Encoding UTF8
+        Set-Clipboard -Value ($lines -join "`r`n")
+        Show-Notice "Últimas $CopyLogLines linhas do log copiadas. Cole na conversa com quem está ajudando."
+    } catch {
+        Show-Notice 'Ainda não há log para copiar.'
+    }
+})
+$pairingCodeItem.add_Click({ Send-Command 'pairing_code' })
+$claudeToggleItem.add_Click({ Send-Command 'claude_toggle' })
 $refreshItem.add_Click({ Send-Command 'programs_refresh' })
 $editItem.add_Click({ Send-Command 'programs_edit' })
 $routinesItem.add_Click({ Send-Command 'routines' })
 $renameItem.add_Click({
     $name = [Microsoft.VisualBasic.Interaction]::InputBox(
-        "Como a Alexa deve chamar este PC? Com artigo, só letras.`nExemplos: o monstro, a morgana.`n`nO novo nome vale depois de 'Publicar skill na Alexa'.",
+        "Como a Alexa deve chamar este PC? Com artigo, só letras.`nExemplos: a ivy, a morgana.`n`nO novo nome vale depois de 'Publicar skill na Alexa'.",
         $AppName, '')
     $clean = ($name -replace '[\r\n]', ' ').Trim()
     if ($clean) { Send-Command "rename $clean" }
@@ -159,19 +182,19 @@ $claudePinItem.add_Click({
     if ($digits) { Send-Command "claude_pin $digits" }
 })
 $deployItem.add_Click({
-    $answer = [System.Windows.Forms.MessageBox]::Show(
+    $answer = [System.Windows.Forms.MessageBox]::Show($topOwner,
         'Publicar a skill na Amazon (nome de chamada e verbos)? Uma janela vai mostrar o andamento.',
         $AppName, [System.Windows.Forms.MessageBoxButtons]::YesNo, [System.Windows.Forms.MessageBoxIcon]::Question)
     if ($answer -eq [System.Windows.Forms.DialogResult]::Yes) { Send-Command 'deploy' }
 })
 $updateItem.add_Click({
-    $answer = [System.Windows.Forms.MessageBox]::Show(
-        'Atualizar O Monstro com a versão do repositório? O instalador vai abrir (pede administrador); responda Sim para manter a configuração.',
+    $answer = [System.Windows.Forms.MessageBox]::Show($topOwner,
+        'Atualizar a Ivy com a versão do repositório? O instalador vai abrir (pede administrador); responda Sim para manter a configuração.',
         $AppName, [System.Windows.Forms.MessageBoxButtons]::YesNo, [System.Windows.Forms.MessageBoxIcon]::Question)
     if ($answer -eq [System.Windows.Forms.DialogResult]::Yes) { Send-Command 'update' }
 })
 $shutdownItem.add_Click({
-    $answer = [System.Windows.Forms.MessageBox]::Show(
+    $answer = [System.Windows.Forms.MessageBox]::Show($topOwner,
         'Desligar o agente? A Alexa não conseguirá executar ações até o próximo reinício do Windows.',
         $AppName, [System.Windows.Forms.MessageBoxButtons]::YesNo, [System.Windows.Forms.MessageBoxIcon]::Warning)
     if ($answer -eq [System.Windows.Forms.DialogResult]::Yes) { Send-Command 'shutdown' }
@@ -182,6 +205,16 @@ $quitItem.add_Click({
     [System.Windows.Forms.Application]::Exit()
 })
 
+function Show-PairingPrompt($Prompt) {
+    $id = [int]$Prompt.id
+    $number = [string]$Prompt.number
+    if ($number -notmatch '^\d{2}$') { return }
+    $answer = [System.Windows.Forms.MessageBox]::Show($topOwner,
+        "Parear com esta Alexa?`n`nNúmero $number`n`nConfira se a Alexa falou o mesmo número.",
+        $AppName, [System.Windows.Forms.MessageBoxButtons]::YesNo, [System.Windows.Forms.MessageBoxIcon]::Question)
+    if ($answer -eq [System.Windows.Forms.DialogResult]::Yes) { Send-Command "pair_yes $id" } else { Send-Command "pair_no $id" }
+}
+
 function Update-View {
     $label = $Labels[$script:State]
     $notifyIcon.Icon = Get-StateIcon $script:State
@@ -189,6 +222,9 @@ function Update-View {
     $headerItem.Text = "${AppName}: $label"
     $pauseItem.Text = $(if ($script:State -eq 'paused') { 'Retomar ações' } else { 'Pausar ações' })
     $pauseItem.Enabled = $script:State -ne 'core_down'
+    $updateItem.Visible = [bool]$script:Menu.repo
+    $deployItem.Visible = [bool]$script:Menu.repo
+    $claudeToggleItem.Text = $(if ($script:Menu.claudeEnabled) { 'Desligar Claude Code' } else { 'Ligar Claude Code' })
 }
 
 function Read-Status {
@@ -201,6 +237,11 @@ function Read-Status {
     if ($null -ne $status.notice -and [int]$status.notice.id -gt $script:LastNoticeId) {
         $script:LastNoticeId = [int]$status.notice.id
         Show-Notice ([string]$status.notice.text)
+    }
+    if ($null -ne $status.menu) { $script:Menu = @{ repo = [bool]$status.menu.repo; claudeEnabled = [bool]$status.menu.claudeEnabled } }
+    if ($null -ne $status.prompt -and [int]$status.prompt.id -gt $script:LastPromptId) {
+        $script:LastPromptId = [int]$status.prompt.id
+        Show-PairingPrompt $status.prompt
     }
 }
 

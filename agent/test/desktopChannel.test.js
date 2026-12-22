@@ -21,7 +21,7 @@ const localActions = buildLocalActions({ actions: [
 ] }, publicCatalog, { checkFileExists: false });
 
 function uniqueEndpointFile() {
-    return path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'omonstro-endpoint-')), 'core-endpoint.json');
+    return path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ivy-endpoint-')), 'core-endpoint.json');
 }
 
 function waitFor(predicate, timeoutMs = 2000) {
@@ -38,7 +38,7 @@ function waitFor(predicate, timeoutMs = 2000) {
 
 async function setup({ sessionSecret = SECRET, executeResult = { ok: true } } = {}) {
     const endpointFile = uniqueEndpointFile();
-    const statusFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'omonstro-status-')), 'status.json');
+    const statusFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ivy-status-')), 'status.json');
     const core = { paused: false, shutdown: false };
     const bridge = createDesktopBridge({
         endpointFile,
@@ -240,4 +240,71 @@ test('shouldIgnoreWelcomeAndExecuteFromCoreThatSkipsTheChallenge', async (t) => 
     await new Promise((resolve) => setTimeout(resolve, 150));
     assert.equal(executed.length, 0);
     assert.equal(session.isConnected(), false);
+});
+
+async function setupPairing({ answer }) {
+    const endpointFile = uniqueEndpointFile();
+    const statusFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ivy-status-')), 'status.json');
+    const asked = [];
+    const bridge = createDesktopBridge({
+        endpointFile, pipeSecret: SECRET, logger: silentLogger,
+        getStatus: () => ({ broker: 'connected', paused: false }),
+        onPauseChange: () => {}, onShutdownRequested: () => {},
+        onPairingCodeRequested: async () => '123456',
+    });
+    await bridge.listen();
+    const session = createDesktopSession({
+        endpointFile, pipeSecret: SECRET, localActions,
+        executor: { execute: async () => ({ ok: true }) },
+        statusWriter: createStatusFileWriter(statusFile),
+        askPairing: async (number) => { asked.push(number); return answer; },
+        logger: silentLogger, reconnectDelayMs: 50,
+    });
+    session.start();
+    await waitFor(() => bridge.isConnected() && session.isConnected());
+    const readStatus = () => JSON.parse(fs.readFileSync(statusFile, 'utf8'));
+    return { bridge, session, asked, readStatus };
+}
+
+test('shouldAskPairingNumberInDesktopAndReturnAnswer', async () => {
+    for (const answer of [true, false]) {
+        const { bridge, session, asked } = await setupPairing({ answer });
+        assert.equal(await bridge.askPairing('42'), answer);
+        assert.deepEqual(asked, ['42']);
+        session.stop();
+        await bridge.close();
+    }
+});
+
+test('shouldRefusePairingWithoutDesktopSession', async () => {
+    const bridge = createDesktopBridge({
+        endpointFile: uniqueEndpointFile(), pipeSecret: SECRET, logger: silentLogger,
+        getStatus: () => ({}), onPauseChange: () => {}, onShutdownRequested: () => {},
+    });
+    assert.equal(await bridge.askPairing('42'), false);
+});
+
+test('shouldFetchNewPairingCodeFromCoreAndShowNotices', async () => {
+    const { bridge, session, readStatus } = await setupPairing({ answer: true });
+    assert.equal(await session.requestPairingCode(), '123456');
+    bridge.notify('Pareado com a Alexa.');
+    await waitFor(() => readStatus().notice && readStatus().notice.text === 'Pareado com a Alexa.');
+    session.stop();
+    await bridge.close();
+});
+
+test('shouldWritePairingPromptAndMenuToStatusFileAndResolveAnswer', async () => {
+    const statusFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ivy-status-')), 'status.json');
+    const writer = createStatusFileWriter(statusFile);
+    writer.setMenu({ repo: false, claudeEnabled: true });
+    const answer = writer.askPairing('42');
+    const status = JSON.parse(fs.readFileSync(statusFile, 'utf8'));
+    assert.deepEqual(status.menu, { repo: false, claudeEnabled: true });
+    assert.equal(status.prompt.number, '42');
+    writer.answerPairing(String(status.prompt.id), true);
+    assert.equal(await answer, true);
+    const second = writer.askPairing('07');
+    writer.answerPairing('999', true); // id errado não responde
+    writer.answerPairing(String(JSON.parse(fs.readFileSync(statusFile, 'utf8')).prompt.id), false);
+    assert.equal(await second, false);
 });

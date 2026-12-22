@@ -39,7 +39,7 @@ const INVALID_BY_TYPE = Object.freeze({
 });
 
 module.exports = Object.freeze({
-    WELCOME: 'O monstro está pronto. O que você quer que eu faça?',
+    WELCOME: 'A Ivy está pronta. O que você quer que eu faça?',
     WELCOME_REPROMPT: 'Você pode dizer, por exemplo: abrir a Netflix.',
     HELP: 'Você pode dizer, por exemplo: pausar o vídeo, aumentar o volume, avançar 30 segundos, abrir o Discord, pesquisar no Google, ou desligar o computador em 30 minutos. O que você quer?',
     DONE: 'Feito.',
@@ -57,6 +57,13 @@ module.exports = Object.freeze({
     CLAUDE_CODE_LOCKED: 'O Claude Code está bloqueado por tentativas erradas. Tente de novo em quinze minutos.',
     VOICE_NOT_RECOGNIZED: 'Não reconheci a sua voz para usar o Claude Code.',
     ASK_CHAT_CHOICE: 'Faz mais de três horas desde a última ordem. Quer continuar o chat anterior do Claude Code ou começar um novo?',
+    NO_DEVICE: 'Esta conta ainda não tem um computador pareado. Baixe o Ivy no computador, abra a bandeja e diga: Alexa, pede para a Ivy parear, e o código que aparecer.',
+    PAIRING_NOT_FOUND: 'Não encontrei esse código. Confira o código na bandeja do Ivy e tente de novo.',
+    PAIRING_REPROMPT: 'Depois de clicar em Sim no computador, diga pronto.',
+    PAIRING_NOT_CONFIRMED: 'Não recebi a confirmação do computador. Peça para parear de novo.',
+    PAIRING_NOT_STARTED: 'Não há pareamento em andamento. Diga: parear, e o código da bandeja do Ivy.',
+    PAIRED: 'Pronto, seu computador está pareado.',
+    pairingConfirm: (number) => `Confira no computador o número ${number.split('').join(' ')}, clique em Sim e depois diga pronto.`,
     CHAT_CHOICE_NOT_UNDERSTOOD: 'Diga continuar, para o chat anterior, ou novo, para começar outro.',
     /** Frase de sucesso específica de algumas ações (o resto diz "Feito."). */
     DONE_BY_ACTION: Object.freeze({
