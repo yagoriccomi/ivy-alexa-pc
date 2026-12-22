@@ -88,7 +88,9 @@ Write-Step 'Assinando o manifesto'
 Invoke-Checked 'node' @((Join-Path $RepoDir 'scripts\release\assinar-manifesto.js'), $setupPath, $Versao, $ReleaseDir)
 
 $notes = Join-Path $ReleaseDir 'notas.md'
-Set-Content -LiteralPath $notes -Encoding UTF8 -Value "Ivy $Versao (pre-lancamento). Baixe $SetupName e execute."
+$template = [IO.File]::ReadAllText((Join-Path $RepoDir 'scriptselease
+otas-da-release.md'), [Text.Encoding]::UTF8)
+[IO.File]::WriteAllText($notes, $template.Replace('{versao}', $Versao).Replace('{setup}', $SetupName), (New-Object Text.UTF8Encoding $false))
 
 if ($SemPublicar) {
     Write-Host "`n-SemPublicar: parado antes do gh. Arquivos em $ReleaseDir e $setupPath" -ForegroundColor Yellow
