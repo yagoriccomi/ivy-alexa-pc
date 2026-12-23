@@ -79,9 +79,16 @@ async function startAgent({ paused = false, desktopResult = { ok: true }, pairin
     async function alexa(actionId, params = {}) {
         const command = protocol.encodeCommand({ deviceId: CONFIG.deviceId, actionId, params }, CONFIG.pcKey);
         await send(command);
-        const reply = acks().map((m) => protocol.decodeMessage(protocol.parse(m.payload), {
+        const findReply = () => acks().map((m) => protocol.decodeMessage(protocol.parse(m.payload), {
             pcKey: CONFIG.pcKey, expectedType: protocol.MessageType.ACK, expectedDeviceId: CONFIG.deviceId,
         })).find((ack) => ack.requestId === command.requestId);
+        // Espera o ack (até 2 s): o tick fixo falhava com a suíte inteira rodando.
+        const deadline = Date.now() + 2000;
+        let reply = findReply();
+        while (!reply && Date.now() < deadline) {
+            await new Promise((resolve) => setTimeout(resolve, 5));
+            reply = findReply();
+        }
         return reply;
     }
     return { broker, send, acks, alexa, executed, desktopCalls, prompts, pairedEvents, logs };

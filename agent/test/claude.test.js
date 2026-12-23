@@ -144,14 +144,21 @@ function jobsWith(replies) {
     return { jobs, spoken, notices, calls, directory };
 }
 
-const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+/** Espera a condição ficar verdadeira (até 2 s); espera fixa falhava com a suíte inteira rodando. */
+async function settle(condition) {
+    const deadline = Date.now() + 2000;
+    while (!condition()) {
+        if (Date.now() > deadline) throw new Error('timeout esperando o trabalho do Claude terminar');
+        await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+}
 
 test('shouldAnswerInBackgroundThenSpeakAndKeepSummary', async () => {
     const { jobs, spoken, notices, directory } = jobsWith([{ result: 'Resposta longa.\nRESUMO: Canberra.', is_error: false }]);
     assert.equal(jobs.lastAnswer().state, JobState.NONE);
     jobs.ask('capital da austrália');
     assert.equal(jobs.lastAnswer().state, JobState.RUNNING);
-    await settle();
+    await settle(() => jobs.lastAnswer().state !== JobState.RUNNING);
     assert.deepEqual(jobs.lastAnswer(), { state: JobState.DONE, summary: 'Canberra.' });
     assert.deepEqual(spoken, ['Canberra.']);
     assert.match(notices[0], /Canberra/);
@@ -161,7 +168,7 @@ test('shouldAnswerInBackgroundThenSpeakAndKeepSummary', async () => {
 test('shouldExplainLoginWhenClaudeCodeIsLoggedOut', async () => {
     const { jobs, spoken } = jobsWith([{ result: 'Not logged in · Please run /login', is_error: true }]);
     jobs.ask('x');
-    await settle();
+    await settle(() => spoken.length > 0);
     assert.match(spoken[0], /sem login/);
 });
 
@@ -170,9 +177,9 @@ test('shouldResumeBoundChatOrOpenNewChatWithOpusAndReportSessionId', async () =>
     const sessions = [];
     const { jobs, calls } = jobsWith([{ result: 'ok', is_error: false, session_id: '11111111-2222-3333-4444-555555555555' }, { result: 'ok', is_error: false, session_id: '66666666-7777-8888-9999-000000000000' }]);
     jobs.order('rode os testes', folder, { sessionId: '11111111-2222-3333-4444-555555555555', onSession: (id) => sessions.push(id) });
-    await settle();
+    await settle(() => sessions.length >= 1);
     jobs.order('novo chat, crie um README', folder, { onSession: (id) => sessions.push(id) });
-    await settle();
+    await settle(() => sessions.length >= 2);
     assert.deepEqual(calls[0].args.slice(0, 7), resumeOrderArgs('11111111-2222-3333-4444-555555555555'));
     assert.deepEqual(calls[1].args.slice(0, NEW_ORDER_ARGS.length), [...NEW_ORDER_ARGS]);
     assert.equal(calls[1].input, 'crie um README');
@@ -186,7 +193,7 @@ test('shouldOpenNewChatWhenBoundChatNoLongerExists', async () => {
     const sessions = [];
     const { jobs, calls } = jobsWith([{ result: 'No conversation found with session ID', is_error: true }, { result: 'feito\nRESUMO: feito', is_error: false, session_id: '66666666-7777-8888-9999-000000000000' }]);
     jobs.order('rode os testes', folder, { sessionId: '11111111-2222-3333-4444-555555555555', onSession: (id) => sessions.push(id) });
-    await settle();
+    await settle(() => sessions.length >= 1);
     assert.equal(calls.length, 2);
     assert.ok(calls[1].args.includes('opus'));
     assert.deepEqual(sessions, ['66666666-7777-8888-9999-000000000000']);
